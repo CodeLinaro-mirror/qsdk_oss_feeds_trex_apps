@@ -1,0 +1,19 @@
+set network.lan.ifname=eth1 eth2
+set network.lan.multicast_querier=0
+set network.lan.igmp_snooping=1
+set network.lan.stp=0
+del network.lan1
+del network.wan
+del network.wan6
+set network.wan=interface
+set network.wan.proto=dhcp
+set network.wan.ifname=eth0
+set network.wan6=interface
+set network.wan6.proto=dhcpv6
+set network.wan6.ifname=eth0
+del dhcp.lan1
+del firewall.@zone[2]
+commit network
+commit dhcp
+commit firewall
+restart
