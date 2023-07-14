@@ -1,0 +1,37 @@
+#!/bin/sh /etc/rc.common
+
+START=20
+
+start () {
+	# FIREWALL
+	uci add firewall rule
+	uci set firewall.@rule[-1]=rule
+	uci set firewall.@rule[-1].name='Allow-SSH'
+	uci set firewall.@rule[-1].dest_port='22'
+	uci set firewall.@rule[-1].target='ACCEPT'
+	uci set firewall.@rule[-1].proto='tcp'
+	uci set firewall.@rule[-1].src='*'
+	uci commit firewall
+
+	# DHCP
+	uci set dhcp.lan.ignore='1'
+	uci commit dhcp
+
+	# RPCD
+	uci add rpcd login
+	uci set rpcd.@login[1]=login
+	uci set rpcd.@login[1].username='trex'
+	uci set rpcd.@login[1].password='$p$trex'
+	uci set rpcd.@login[1].read='*'
+	uci set rpcd.@login[1].write='*'
+	uci commit rpcd
+
+	#IGMPPROXY
+	if [ -e /etc/config/igmpproxy ]; then
+		uci del_list igmpproxy.@phyint[0].altnet=192.168.1.0/24
+		uci add_list igmpproxy.@phyint[0].altnet=0.0.0.0/0
+		uci rename igmpproxy.@phyint[0]=wan
+		uci rename igmpproxy.@phyint[1]=lan
+		uci commit igmpproxy
+	fi
+}

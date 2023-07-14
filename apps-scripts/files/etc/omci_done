@@ -1,0 +1,200 @@
+#!/bin/sh /etc/rc.common
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/etc/init.d:/etc/bin; export PATH
+
+START=99
+
+TREX_IFNAME=eth4
+TRAP_MODE=ani
+TREX_SINGLE_MODE=single
+######0:ipq8074,1:IPQ9574 3PORTS ,2:miami
+PLATFORM_PRODUCT=0
+POTS_SUPPORT=none
+
+wait_for_network_finish () {
+local wait_net=0
+local wait_cnt=0
+while [ "$wait_net" == "0" ]
+do
+        if [ -f "/var/netrestart_finish" ]; then
+                rm /var/netrestart_finish
+                wait_net=1
+        fi
+        if [ $wait_cnt -ge 10 ]; then
+                wait_net=1
+        fi
+        sleep 1
+        wait_cnt=`expr $wait_cnt + 1`
+done
+}
+
+start() {
+	user=$(grep "^trex:" /etc/passwd)
+	mkdir /var/run/trex
+	if [ -z $user ]; then
+		echo "trex:x:0:0:trex:/var/run/trex:/bin/ash" >> /etc/passwd
+		echo 'trex:$1$WeRSRT1L$IYoYOshxs9ivTKSVniCwS0:19419:0:99999:7:::' >> /etc/shadow
+	fi
+
+	if [ ! -d /var/tmp ]; then
+		mkdir /var/tmp
+	fi
+
+	[ "$1" != "" ] && TREX_IFNAME=$1
+
+	[ "$2" != "" ] && TRAP_MODE=$2
+
+	[ "$2" != "" -a "$3" = "" ] && TREX_SINGLE_MODE=none
+
+	[ "$2" != "" -a "$3" != "" ] && TREX_SINGLE_MODE=$3
+
+	[ "$4" != "" ] && PLATFORM_PRODUCT=$4
+
+	[ "$5" != "" ] && POTS_SUPPORT=$5
+
+	trex_ifname=$TREX_IFNAME
+
+	if [ "$TRAP_MODE" = "ani" -o "$TRAP_MODE" = "ANI" ]; then
+		trap_mode=1
+	else
+		trap_mode=0
+	fi
+
+	if [ "$TREX_SINGLE_MODE" = "single" -o "$TREX_SINGLE_MODE" = "SINGLE" ]; then
+		single_mode=1
+	else
+		single_mode=0
+	fi
+
+	if [ "$POTS_SUPPORT" != "1pots" -o "$POTS_SUPPORT" != "2pots"]; then
+		POTS_SUPPORT=none
+	fi
+
+	if [ -f /etc/omci/script/misc/ubi_mount.sh ]; then
+		/etc/omci/script/misc/ubi_mount.sh mount NVRAM /nvram
+	else
+		NVRAM_MTD=$(cat /proc/mtd | grep NVRAM | cut -d: -f 1 | cut -dd -f 2 | sed 's/[ \t]//g' )
+		if [ ! -z $NVRAM_MTD ]; then
+			ubiattach /dev/ubi_ctrl -m $NVRAM_MTD -O 2048
+			[ ! -d /nvram ] && mkdir -p /nvram
+			mount -t ubifs ubi2:NVRAM /nvram
+		fi
+	fi
+
+	if [ "$PLATFORM_PRODUCT" = "1" ]; then
+		uci set omci.global.netdefconf=00base/net_defaultP3
+		uci commit omci
+	elif [ "$PLATFORM_PRODUCT" = "2" ]; then
+		uci set omci.global.netdefconf=00base/net_default_miami
+		uci commit omci
+	fi
+	##insert swhook module
+	#insmod swhook
+
+	#Now support ipq9574 for omciibc
+	#machid=$(fw_printenv machid)
+	#if [ "$machid" == "machid=8050001" ]; then
+		[ -f /etc/omci/trex_omciibc.sh ] && /etc/omci/trex_omciibc.sh $trex_ifname
+	#else
+	#	[ -f /etc/omci/trex.sh ] && /etc/omci/trex.sh $trex_ifname
+	#fi
+	####insert swacl
+	#insmod swacl_if
+
+	##generate uni_mapping file
+	rm -f /etc/omci/uni_mapping
+
+	if [ "$trap_mode" = "1" ]; then
+		if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "1" ]; then
+				echo uni_map 0=5,1=6,2=-1,3=-1,4=-1,5=1,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,1,-1,-1,-1,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth1,eth2,x,x,x,eth0" >> /etc/omci/uni_mapping
+		fi
+
+		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "1" ]; then
+				echo uni_map 0=5,1=6,2=-1,3=-1,4=-1,5=1,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,-1,-1,-1,-1,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth1,eth2,x,x,x,eth0" >> /etc/omci/uni_mapping
+		fi
+
+		if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "0" ]; then
+				echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,1,2,3,4,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth0,eth1,eth2,eth3,eth5,eth4" >> /etc/omci/uni_mapping
+		fi
+
+		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "0" ]; then
+				echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,-1,-1,-1,-1,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth0,eth1,eth2,eth3,eth5,eth4" >> /etc/omci/uni_mapping
+		fi
+
+		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "2" ]; then
+				echo uni_map 0=1,1=-1,2=-1,3=-1,4=-1,5=2,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,-1,-1,-1,-1,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth1,x,x,x,x,eth0" >> /etc/omci/uni_mapping
+		fi
+
+		if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "2" ]; then
+				echo uni_map 0=1,1=-1,2=-1,3=-1,4=-1,5=2,6=0,7=-1 > /proc/trex/mactab_ext/global
+				echo use_unimap 1 > /proc/trex/mactab_ext/global
+				echo "l2p=0,-1,-1,-1,-1,5,6,-1,-1" >> /etc/omci/uni_mapping
+				echo "l2eth=eth1,x,x,x,x,eth0" >> /etc/omci/uni_mapping
+		fi
+	fi
+
+	#default mode is host mode
+	echo mode $trap_mode > /proc/trex/trap/global
+
+	if [ "$trap_mode" = "1" -a "$single_mode" = "1" ];then
+		echo fake 1 > /proc/trex/mactab_ext/global
+		echo uni_supported 1 > /proc/trex/mactab_ext/global
+		single_enable=1
+	elif [ "$trap_mode" = "0" ];then
+		echo fake 1 > /proc/trex/mactab_ext/global
+		echo uni_supported 1 > /proc/trex/mactab_ext/global
+		single_enable=0
+	else
+		echo fake 0 > /proc/trex/mactab_ext/global
+		single_enable=0
+	fi
+
+	[ -f /etc/omci/omcimain.sh ] && /etc/omci/omcimain.sh preinit $trex_ifname $single_enable $PLATFORM_PRODUCT $POTS_SUPPORT
+
+
+	cf_veip_rules_reassign=$(sed -n '/cf_veip_rules_reassign/{s/.*<cf_veip_rules_reassign>//;s/<\/cf_veip_rules_reassign.*//;p;}' /etc/omci/omcienv.xml)
+
+	#set default network config
+	touch /var/run_netdefault
+	[ -f /usr/bin/net_default.sh ] && /usr/bin/net_default.sh $trex_ifname $trap_mode $single_mode $cf_veip_rules_reassign
+	wait_for_network_finish
+
+	#################################################################
+
+	# mark sw_active_ok flag for omci
+	active=`cat /proc/boot_info/rootfs/primaryboot`
+	if [ "$active" = "1" ]; then
+		eval $(fw_printenv sw_active1_ok 2>/dev/null)
+		[ "$sw_active1_ok" != "1" ] && fw_setenv sw_active1_ok 1
+
+		eval $(fw_printenv sw_active0_ok 2>/dev/null)
+		[ "$sw_active0_ok" != "0" ] && fw_setenv sw_active0_ok 0
+	else
+		eval $(fw_printenv sw_active0_ok 2>/dev/null)
+		[ "$sw_active0_ok" != "1" ] && fw_setenv sw_active0_ok 1
+
+		eval $(fw_printenv sw_active1_ok 2>/dev/null)
+		[ "$sw_active1_ok" != "0" ] && fw_setenv sw_active1_ok 0
+	fi
+
+	[ -f /etc/omci/script/qca/mcast_acl.sh ] && /etc/omci/script/qca/mcast_acl.sh init&
+
+	[ -f /etc/omci/script/qca/proto_vlan_acl.sh ] && /etc/omci/script/qca/proto_vlan_acl.sh init&
+
+	[ -f /etc/omci/omcimain.sh ] && /etc/omci/omcimain.sh start&
+	# [ -f /usr/bin/omci ] && omci -c "misc console off"
+}

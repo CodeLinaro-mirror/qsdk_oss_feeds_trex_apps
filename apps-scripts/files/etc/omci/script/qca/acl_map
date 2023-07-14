@@ -1,0 +1,41 @@
+# Note1: Reserved ACL list by SDK: IPQ9574 acl list id 63, IPQ8074 acl list id 61 and 63
+# Note2: The range of IPQ9574 ACL list id is 0-1023.
+# Note3: The range of ACL list priority is 0-63, higher value with higher priority.
+
+# 1st list 0-99, pri 48-63
+## system manager message
+system_mgr_list=0
+system_mgr_pri=63
+system_mgr_num=1
+
+## system ds qos, pbit to qca/ipri
+system_qos_list=1
+system_qos_pri=62
+system_qos_num=1
+
+## PTP
+ptp_list=2
+ptp_pri=61
+ptp_num=2
+
+# 2nd list 100-199, pri 30-39
+macfilter_list=100
+macfilter_pri=39
+macfilter_num=32
+
+# 3rd list 200-299, pri 20-29
+mcast_list=200
+mcast_pri=29
+macst_num=36
+
+# 4th list 300-315, pri 10-11
+## Port Rate Control: port bw, bc and mc storm
+port_rate_list=300
+port_rate_pri=10
+port_rate_num=8
+
+# 5th list 400-499, pri 12
+## protocol vlan
+proto_vlan_list=400
+proto_vlan_pri=12
+proto_vlan_num=64
