@@ -1,8 +1,6 @@
 #!/bin/sh /etc/rc.common
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/etc/init.d:/etc/bin; export PATH
 
-START=99
-
 TREX_IFNAME=eth4
 TRAP_MODE=ani
 TREX_SINGLE_MODE=single
