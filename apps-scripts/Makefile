@@ -11,7 +11,7 @@ define Package/$(PKG_NAME)
   CATEGORY:=OptiCore Packages
   SUBMENU:=Applications
   TITLE:=base files
-  DEPENDS:= +omci
+  DEPENDS:=+@BUSYBOX_CONFIG_DIFF +ebtables +igmpproxy +omci
 endef
 
 define Package/$(PKG_NAME)/description
