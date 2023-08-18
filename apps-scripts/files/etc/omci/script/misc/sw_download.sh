@@ -116,21 +116,26 @@ case $1 in
 				fi
 			fi
 
-			if [ -f /etc/omci/image_version ]; then
-				version=`cat /etc/omci/image_version | grep "version" | cut -d'=' -f2`
-			else
-				version=`cat /etc/openwrt_version`
-			fi
+                        if [ -f /etc/omci/00base/script/get_firmware_version.sh ]; then
+                                version=`/etc/omci/00base/script/get_firmware_version.sh get_firmware_version $active /etc/openwrt_version`
+                        else
+                                version=`cat /etc/openwrt_version`
+                        fi
 
 			[ ! -d /var/run/swimage/Rimage1 ] && mkdir /var/run/swimage/Rimage1
 
-			ubiattach -p /dev/${mtdpart} > /dev/null 2>&1
-			sw_version_alternate="NULLSTR"
-			if mount -t squashfs /dev/mtdblock`cat /proc/mtd | grep "ubi_rootfs" | tail -n 1 |cut -d':' -f1|cut -c4-` /var/run/swimage/Rimage1/ -o ro; then
-				sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/omci/image_version | grep "version" | cut -d'=' -f2`
-				umount /var/run/swimage/Rimage1/ > /dev/null 2>&1
-			fi
-			ubidetach -f -p /dev/${mtdpart} > /dev/null 2>&1
+                        ubiattach -p /dev/${mtdpart} > /dev/null 2>&1
+                        sw_version_alternate="NULLSTR"
+                        if mount -t squashfs /dev/mtdblock`cat /proc/mtd | grep "ubi_rootfs" | tail -n 1 |cut -d':' -f1|cut -c4-` /var/run/swimage/Rimage1/ -o ro; then
+                                if [ -f /etc/omci/00base/script/get_firmware_version.sh ]; then
+                                        sw_version_alternate=`/etc/omci/00base/script/get_firmware_version.sh get_firmware_version $((!active)) /var/run/swimage/Rimage1/etc/openwrt_version`
+                                else
+                                        sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/openwrt_version`
+                                fi
+
+                                umount /var/run/swimage/Rimage1/ > /dev/null 2>&1
+                        fi
+                        ubidetach -f -p /dev/${mtdpart} > /dev/null 2>&1
 
 			if [ "$active" = "0" ]; then
 				sw_version0=$version

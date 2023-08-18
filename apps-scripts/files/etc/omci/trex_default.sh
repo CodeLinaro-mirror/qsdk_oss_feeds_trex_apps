@@ -2,18 +2,26 @@
 
 #######################################################################
 # load default setting for trex
-SERIAL_NUM=TREX00000001
-REG_ID=DEFAULT
 
-if [  -f /nvram/gpon.dat ]; then
-	SERIAL_NUM=$(cat /nvram/gpon.dat | grep onu_serial | cut -d= -f 2 | sed 's/[ \t]//g' )
+#SERIAL_NUM=TREX00000001
+#REG_ID=DEFAULT
+
+SERIAL_NUM=$(fw_printenv onu_serial | cut -d '=' -f 2)
+
+
+if [ -z "$SERIAL_NUM" -a  -f /nvram/gpon.dat ]; then
+       SERIAL_NUM=$(cat /nvram/gpon.dat | grep onu_serial | cut -d= -f 2 | sed 's/[ \t]//g' )
 fi
 
-[  -z "$SERIAL_NUM" ] && SERIAL_NUM=TREX00000001
+[  -z "$SERIAL_NUM" ] && SERIAL_NUM=QCOM$(cat /sys/devices/soc0/serial_number | xargs printf "%.8x")
 
-if [  -f /nvram/gpon.dat ]; then
-	REG_ID=$(cat /nvram/gpon.dat | grep onu_password | cut -d= -f 2 | sed 's/[ \t]//g' )
+REG_ID=$(fw_printenv onu_regid | cut -d '=' -f 2)
+
+if [  -z "$REG_ID" -a -f /nvram/gpon.dat ]; then
+        REG_ID=$(cat /nvram/gpon.dat | grep onu_password | cut -d= -f 2 | sed 's/[ \t]//g' )
 fi
+
+[  -z "$REG_ID" ] && REG_ID=DEFAULT$(cat /sys/devices/soc0/serial_number | xargs printf "%.8x")
 
 echo "sn $SERIAL_NUM"			> /proc/trex/gpon/onu
 
