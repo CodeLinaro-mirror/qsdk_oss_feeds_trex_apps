@@ -54,16 +54,15 @@ start() {
                 echo 'trex:$1$WeRSRT1L$IYoYOshxs9ivTKSVniCwS0:19419:0:99999:7:::' >> /etc/shadow
         fi
 
-        rpcd_user=$(grep trex /etc/config/rpcd)
-        echo "rpcd_user=$rpcd_user"
-        if [ -z $rpcd_user ]; then
-                uci add rpcd login
-                uci set rpcd.@login[-1].username='trex'
-                uci set rpcd.@login[-1].password='$p$trex'
-                uci add_list rpcd.@login[-1].read='*'
-                uci add_list rpcd.@login[-1].write='*'
-                uci commit rpcd
-        fi
+	rpcd_user=$(grep trex /etc/config/rpcd)
+	if [ -z $rpcd_user ]; then
+		uci add rpcd login
+		uci set rpcd.@login[-1].username='trex'
+		uci set rpcd.@login[-1].password='$p$trex'
+		uci add_list rpcd.@login[-1].read='*'
+		uci add_list rpcd.@login[-1].write='*'
+		uci commit rpcd
+	fi
 
 
 
@@ -240,24 +239,54 @@ start() {
 	#################################################################
 
 	# mark sw_active_ok flag for omci
-	if [ "$PLATFORM_PRODUCT" = "3" ]; then
+	if [ "$PLATFORM_PRODUCT" = "3" -o "$PLATFORM_PRODUCT" = "4" ]; then
 		active=`cat /proc/boot_info/bootconfig0/rootfs/primaryboot`
 	else
 		active=`cat /proc/boot_info/rootfs/primaryboot`
 	fi
+
+	## [start], simulation only, need to be modified later
 	if [ "$active" = "1" ]; then
+		eval $(fw_printenv sw_active1 2>/dev/null)
+		[ "$sw_active1" != "1" ] && fw_setenv sw_active1 1
+
+		eval $(fw_printenv sw_active0 2>/dev/null)
+		[ "$sw_active0" != "0" ] && fw_setenv sw_active0 0
+
 		eval $(fw_printenv sw_active1_ok 2>/dev/null)
 		[ "$sw_active1_ok" != "1" ] && fw_setenv sw_active1_ok 1
 
 		eval $(fw_printenv sw_active0_ok 2>/dev/null)
 		[ "$sw_active0_ok" != "0" ] && fw_setenv sw_active0_ok 0
+
+		eval $(fw_printenv sw_commit 2>/dev/null)
+		[ "$sw_commit" != "1" ] && fw_setenv sw_commit 1
 	else
+		eval $(fw_printenv sw_active0 2>/dev/null)
+		[ "$sw_active0" != "1" ] && fw_setenv sw_active0 1
+
+		eval $(fw_printenv sw_active1 2>/dev/null)
+		[ "$sw_active1" != "0" ] && fw_setenv sw_active1 0
+
 		eval $(fw_printenv sw_active0_ok 2>/dev/null)
 		[ "$sw_active0_ok" != "1" ] && fw_setenv sw_active0_ok 1
 
 		eval $(fw_printenv sw_active1_ok 2>/dev/null)
 		[ "$sw_active1_ok" != "0" ] && fw_setenv sw_active1_ok 0
+
+		eval $(fw_printenv sw_commit 2>/dev/null)
+		[ "$sw_commit" != "0" ] && fw_setenv sw_commit 0
 	fi
+
+	eval $(fw_printenv sw_tryactive 2>/dev/null)
+	[ "$sw_tryactive" != "2" ] && fw_setenv sw_tryactive 2
+
+	eval $(fw_printenv sw_valid0 2>/dev/null)
+	[ "$sw_valid0" != "1" ] && fw_setenv sw_valid0 1
+
+	eval $(fw_printenv sw_valid1 2>/dev/null)
+	[ "$sw_valid1" != "1" ] && fw_setenv sw_valid1 1
+	## [End]
 
 	[ -f /etc/omci/script/qca/mcast_acl.sh ] && /etc/omci/script/qca/mcast_acl.sh init&
 

@@ -6,10 +6,11 @@ SSDK_V3002="3.0.0.2"
 OMCIIBC="/proc/omciibc"
 MACTAB_EXT_GLOBAL="/proc/trex/mactab_ext/global"
 UNIMAP_FILE="/etc/omci/uni_mapping"
-UNIMAP_SUPPORT=1
-SYS_PORTINFO_SUPPORT=1
+UNIMAP_SUPPORT=0
+SYS_PORTINFO_SUPPORT=0
 UCI_SUPPORT=1
 OMCIIBC_SUPPORT=1
+MACHINEID=$(fw_printenv machid | cut -d '=' -f 2)
 
 LOG_LV_ERR=3
 LOG_LV_WARN=4
@@ -141,14 +142,45 @@ util_port_to_interface(){
 	# Get from default
 	if [ "$UNIMAP_SUPPORT" != "1" -a "$SYS_PORTINFO_SUPPORT" != "1" ];then
 		if [ "$ifname" = "" ];then
-			case $port in
-				1)	ifname="eth0";;
-				2)	ifname="eth1";;
-				3)	ifname="eth2";;
-				4)	ifname="eth3";;
-				5)	ifname="eth4";;
-				6)	ifname="eth5";;
-			esac
+			if [ "$MACHINEID" = "8050001" ]; then
+				case $port in
+					1)	ifname="eth0";;
+					5)	ifname="eth1";;
+					6)	ifname="eth2";;
+				esac
+			elif [ "$MACHINEID" = "8060001" ];then
+				case $port in
+					1)	ifname="eth1";;
+					2)	ifname="eth0";;
+				esac
+			elif [ "$MACHINEID" = "8050003" ];then
+				case $port in
+					1)	ifname="eth0";;
+					2)	ifname="eth1";;
+					3)	ifname="eth2";;
+					4)	ifname="eth3";;
+					5)	ifname="eth4";;
+					6)	ifname="eth5";; # SFP
+				esac
+			elif [ "$MACHINEID" = "8050004" ];then
+				case $port in
+					1)	ifname="eth0";;
+					2)	ifname="eth1";;
+					3)	ifname="eth2";;
+					4)	ifname="eth3";;
+					5)	ifname="eth4";; # SFP
+					6)	ifname="eth5";;
+				esac
+			else
+				case $port in
+					1)	ifname="eth0";;
+					2)	ifname="eth1";;
+					3)	ifname="eth2";;
+					4)	ifname="eth3";;
+					5)	ifname="eth4";;
+					6)	ifname="eth5";;
+				esac
+			fi
 		fi
 	fi
 
@@ -181,14 +213,45 @@ util_interface_to_port(){
 	# Get from default
 	if [ "$UNIMAP_SUPPORT" != "1" -a "$SYS_PORTINFO_SUPPORT" != "1" ];then
 		if [ "$port" = "" ];then
-			case $ifname in
-				eth0)	port="1";;
-				eth1)	port="2";;
-				eth2)	port="3";;
-				eth3)	port="4";;
-				eth4)	port="5";;
-				eth5)	port="6";;
-			esac
+			if [ "$MACHINEID" = "8050001" ]; then
+				case $ifname in
+					eth0)	port="1";;
+					eth1)	port="5";;
+					eth2)	port="6";;
+				esac
+			elif [ "$MACHINEID" = "8060001" ];then
+				case $ifname in
+					eth0)	port="2";;
+					eth1)	port="1";;
+				esac
+			elif [ "$MACHINEID" = "8050003" ];then
+				case $ifname in
+					eth0)	port="1";;
+					eth1)	port="2";;
+					eth2)	port="3";;
+					eth3)	port="4";;
+					eth4)	port="5";;
+					eth5)	port="6";;
+				esac
+			elif [ "$MACHINEID" = "8050004" ];then
+				case $ifname in
+					eth0)	port="1";;
+					eth1)	port="2";;
+					eth2)	port="3";;
+					eth3)	port="4";;
+					eth4)	port="5";;
+					eth5)	port="6";;
+				esac
+			else
+				case $ifname in
+					eth0)	port="1";;
+					eth1)	port="2";;
+					eth2)	port="3";;
+					eth3)	port="4";;
+					eth4)	port="5";;
+					eth5)	port="6";;
+				esac
+			fi
 		fi
 	fi
 
