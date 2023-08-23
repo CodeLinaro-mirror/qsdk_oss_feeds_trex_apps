@@ -99,7 +99,7 @@ omci_preinit () {
         # apply /etc/omci/$olt_vendor/custom_env only if olt_vendor_config_change is 1
         if grep -q 'olt_vendor_config_change>1<' /etc/omci/omcienv.xml; then
                 if [ ! -z $olt_vendor -a -f /etc/omci/$olt_vendor/custom_env ]; then
-                        omci_vendor=`cat /etc/omci/omcienv.xml | grep olt_proprietary_support | cut -d">" -f2 | cut -d"<" -f1`
+                        omci_vendor=`cat /etc/omci/omcienv.xml | grep olt_prop.*_support | cut -d">" -f2 | cut -d"<" -f1`
                         if [ "$omci_vendor" != "$olt_vendor" ]; then
                                 /etc/omci/custom_omcienv.sh /etc/omci/omcienv.xml /etc/omci/$olt_vendor/custom_env
                         fi
@@ -143,10 +143,6 @@ start () {
         fi
 
         [ ! -f /usr/bin/omcimain ] && exit 1
-
-        # enable proprietary ploam support
-        #vendor=`grep olt_proprietary_support /etc/omci/omcienv.xml|cut -d'>' -f2|cut -d'<' -f1`
-        #echo "olt_proprietary_support $vendor" > /proc/ploam
 
         # create devname referred by iphost(me134)
 #       config_file=/etc/omci/$vendor/config/config_9_04.xml; [ ! -f $config_file ] && config_file=/etc/omci/00base/config/config_9_04.xml

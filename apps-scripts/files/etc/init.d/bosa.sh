@@ -1087,7 +1087,6 @@ bosa_sfp () {
 		i2c_write $dev 0x5C 0x68
 		# Enhanced Options
 		i2c_write $dev 0x5D 0xF0
-		# SFF-8472 Compliance
 		i2c_write $dev 0x5E 0x08
 		# CC_EXT
 		csum=0

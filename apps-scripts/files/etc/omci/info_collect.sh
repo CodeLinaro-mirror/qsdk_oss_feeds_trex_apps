@@ -338,7 +338,6 @@ else
 	if [ "$uplink_type" = "gpon" ]; then
 		# OMCI history
 		omci -c "h save /tmp/$INFONAME.omci.log" >/dev/null
-		# proprietary me config
 		#for classid in `omci -c "mib me"|grep ^65|cut -d' ' -f1`; do omci -c "mib me $classid"; done > /tmp/$INFONAME.me65xxx.log 2>/dev/null
 	fi
 	# iptable filter/nat chain
