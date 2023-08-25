@@ -35,8 +35,10 @@ define Package/$(PKG_NAME)/install
 	[ ! -d $(1)/usr/sbin ] && $(INSTALL_DIR) $(1)/usr/sbin
 	[ ! -d $(1)/nvram ] && $(INSTALL_DIR) $(1)/nvram
 	[ ! -d $(1)/etc/init.d ] && $(INSTALL_DIR) $(1)/etc/init.d
+	[ ! -d $(1)/etc/pots ] && $(INSTALL_DIR) $(1)/etc/pots
 	[ ! -d $(1)/etc/omci ] && $(INSTALL_DIR) $(1)/etc/omci
 	$(INSTALL_BIN) files/etc/omci_done $(1)/etc/init.d/
+	cp -rf files/etc/pots/* $(1)/etc/pots
 	cp -rf files/etc/omci/* $(1)/etc/omci
 	cp -rf files/etc/init.d/* $(1)/etc/init.d
 	cp -rf files/usr/sbin/* $(1)/usr/sbin
