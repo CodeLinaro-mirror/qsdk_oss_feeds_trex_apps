@@ -27,16 +27,7 @@ on_sighup() {
 	logmsg "skip signal"
 }
 
-do_flash_bootconfig() {
-	local bin=$1
-	local mtdname=$2
-	local mtdpart=$(grep "\"${mtdname}\"" /proc/mtd | awk -F: '{print $1}')
-
-	# Fail safe upgrade
-	if [ -f /proc/boot_info/getbinary_${bin} ]; then
-		mtd write /proc/boot_info/getbinary_${bin} /dev/$mtdpart
-	fi
-}
+. /lib/upgrade/platform.sh
 
 trap on_sighup SIGHUP
 
@@ -59,7 +50,7 @@ case $1 in
 
 			free_mem "before sysupgrade_omci"
 			ls -al /var/run/swimage/ > $DEV_MSG
-			[ -f /etc/omci/script/misc/sysupgrade_omci ] && /etc/omci/script/misc/sysupgrade_omci -v $2.$$
+			[ -f /sbin/sysupgrade ] && /sbin/sysupgrade -v -a $2.$$
 			free_mem "after sysupgrade_omci"
 			rm -f $2.$$
 			rm -f $ENV_FOR_ME7
@@ -70,10 +61,7 @@ case $1 in
 	end_download_rg_config)
 			;;
 	activate)
-			echo $2 > /proc/boot_info/rootfs/primaryboot
-			do_flash_bootconfig bootconfig "0:BOOTCONFIG"
-			do_flash_bootconfig bootconfig1 "0:BOOTCONFIG1"
-
+			activate_bootconfig $2
 			logmsg "activate instance $2.$$"
 			logmsg "wait message response"
 			(usleep 10000; reboot) &
@@ -83,6 +71,7 @@ case $1 in
 	activate_rg_config)
 			;;
 	commit)
+			commit_bootconfig $2
 			logmsg "commit instance $2.$$"
 			[ -f $ENV_FOR_ME7 ] && rm -f $ENV_FOR_ME7
 			;;
