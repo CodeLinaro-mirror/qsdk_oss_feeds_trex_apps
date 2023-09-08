@@ -1,7 +1,7 @@
 #!/bin/sh
 #IPTABLE_BIN="iptables -w"
 INFONAME="info_"$(date +"%Y%m%d_%H%M%S")
-[ -f /nvram/wan.dat ] && . /nvram/wan.dat
+uplink_type=gpon
 
 COLLECT_MODE="full"
 STORAGE_SAVE="0"
@@ -286,7 +286,7 @@ info_fw () {
 info () {
 	date
 	echo ""
-	cat /etc/image_version
+	cat /etc/omci/image_version
 	echo -n "." > /dev/console
 
 	if [ "$COLLECT_MODE" = "fast" ]; then
@@ -372,10 +372,10 @@ rm /tmp/$INFONAME.omci.log /tmp/$INFONAME.me65xxx.log /tmp/$INFONAME.iptables.lo
 du -sh /tmp/$INFONAME.log /tmp/$INFONAME.tgz
 
 if [ "$STORAGE_SAVE" = "1" ]; then
-	# keep the lastest info collect to standalone /storage partition
-	if mount|grep -q storage; then
-		rm /storage/info_20??????_??????.* /storage/info_1970????_??????.* 2>/dev/null
-		cp /tmp/$INFONAME.log /tmp/$INFONAME.tgz /storage
+	# keep the lastest info collect to standalone /nvram partition
+	if mount|grep -q nvram; then
+		rm /nvram/info_20??????_??????.* /nvram/info_1970????_??????.* 2>/dev/null
+		cp /tmp/$INFONAME.log /tmp/$INFONAME.tgz /nvram
 	fi
 fi
 
