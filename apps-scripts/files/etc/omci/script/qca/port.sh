@@ -45,6 +45,8 @@ PHY_GE_AN_ADV_DEF=0x023F
 PORT_GMAC_TYPE=1
 PORT_XGMAC_TYPE=2
 
+IBC_PACKET_SIZE_MIN=1564
+
 # Function: port_ext_getPortLinkStatus()
 #    $1: Port ID
 port_ext_getPortLinkStatus(){
@@ -452,7 +454,7 @@ port_ext_getPortAnegAdverSupport(){
 
 	if [ "$if_mode" = "USXGMII" ];then
 		value=$PHY_10GE_AN_ADV_DEF
-	elif [ "$if_mode" = "QSGMII" -o "$if_mode" = "PSGMII_BASET" ];then
+	elif [ "$if_mode" = "QSGMII" -o "$if_mode" = "PSGMII_BASET" -o "$if_mode" = "uqxgmii" ];then
 		value=$PHY_GE_AN_ADV_DEF
 	else
 		echo "Not support."
@@ -626,12 +628,58 @@ port_ext_getPortMTU(){
 # Function: port_ext_setPortMTU()
 #    $1: Port ID
 #    $2: mtu size
+#port_ext_setPortMTU(){
+#	local port=$1
+#	local mtu=$2
+#	local ifname=`eval util_port_to_interface $port`
+#
+#	eval ifconfig $ifname mtu $mtu
+#
+#	return 0
+#}
+
+# Function: port_ext_setPortMTU()
+#    $1: Port ID
+#    $2: mtu size
 port_ext_setPortMTU(){
 	local port=$1
 	local mtu=$2
 	local ifname=`eval util_port_to_interface $port`
+	local wan_if=$(util_port_get_wan_interface)
+	local wan_port=$(util_port_get_wan_pport)
+	local curr_wan_mtu=$(port_ext_getPortMTU $wan_port)
+	local curr_lan_max_mtu port_mtu port_if wan_mtu
+	local ibc_mtu=$IBC_PACKET_SIZE_MIN
 
-	eval ifconfig $ifname mtu $mtu
+	for i in $(seq 1 6); do
+		port_if=$(util_port_to_interface $i)
+		if [ ! -z "$port_if" ];then
+			port_mtu=$(eval cat /sys/class/net/$port_if/mtu)
+			if [ "$port_if" = "$wan_if" ];then
+				curr_wan_mtu=$port_mtu
+				continue
+			fi
+			if [ -z "$curr_lan_max_mtu" ];then
+				curr_lan_max_mtu=$port_mtu
+			elif [ $port_mtu -gt $curr_lan_max_mtu ];then
+				curr_lan_max_mtu=$port_mtu
+			fi
+		fi
+	done
+
+	# criteria: wan_mtu >= all lan mtu && wan_mtu >= ibc_mtu
+	if [ "$port" = "$wan_port" ];then
+		[ $mtu -lt $curr_lan_max_mtu ] && mtu=$curr_lan_max_mtu
+		[ $mtu -lt $ibc_mtu ] && mtu=$ibc_mtu
+		eval ifconfig $ifname mtu $mtu
+	else
+		ifconfig $ifname mtu $mtu
+		wan_mtu=$curr_wan_mtu
+		[ $wan_mtu -lt $mtu ] && wan_mtu=$mtu
+		[ $wan_mtu -lt $curr_lan_max_mtu ] && wan_mtu=$curr_lan_max_mtu
+		[ $wan_mtu -lt $ibc_mtu ] && want_mtu=$ibc_mtu
+		eval ifconfig $wan_if mtu $wan_mtu
+	fi
 
 	return 0
 }
