@@ -15,7 +15,7 @@ POTS_SUPPORT=none
 if [ "$machineid"  = "8050001" ]; then
 TREX_IFNAME=eth0
 PLATFORM_PRODUCT=1
-elif [ "$machineid"  = "8060001" ];then
+elif [ "$machineid"  = "8060001" -o "$machineid"  = "8060002" ];then
 TREX_IFNAME=eth0
 PLATFORM_PRODUCT=2
 elif [ "$machineid"  = "8050003" ];then
@@ -47,12 +47,15 @@ done
 }
 
 start() {
-        user=$(grep "^trex:" /etc/passwd)
-        mkdir /var/run/trex
-        if [ -z $user ]; then
-                echo "trex:x:0:0:trex:/var/run/trex:/bin/ash" >> /etc/passwd
-                echo 'trex:$1$WeRSRT1L$IYoYOshxs9ivTKSVniCwS0:19419:0:99999:7:::' >> /etc/shadow
-        fi
+	#sleep 6 for system ready
+	sleep 6
+
+	user=$(grep "^trex:" /etc/passwd)
+	mkdir /var/run/trex
+	if [ -z $user ]; then
+		echo "trex:x:0:0:trex:/var/run/trex:/bin/ash" >> /etc/passwd
+		echo 'trex:$1$WeRSRT1L$IYoYOshxs9ivTKSVniCwS0:19419:0:99999:7:::' >> /etc/shadow
+	fi
 
 	rpcd_user=$(grep trex /etc/config/rpcd)
 	if [ -z $rpcd_user ]; then
@@ -111,19 +114,19 @@ start() {
 		fi
 	fi
 
-        if [ "$PLATFORM_PRODUCT" = "1" ]; then
-                uci set omci.global.netdefconf=00base/net_defaultP3
-                uci commit omci
-        elif [ "$PLATFORM_PRODUCT" = "2" ]; then
-                uci set omci.global.netdefconf=00base/net_default_miami
-                uci commit omci
-        elif [ "$PLATFORM_PRODUCT" = "3" ]; then
-                uci set omci.global.netdefconf=00base/net_default_AL05
-                uci commit omci
-        fi
+	if [ "$PLATFORM_PRODUCT" = "1" ]; then
+			uci set omci.global.netdefconf=00base/net_defaultP3
+			uci commit omci
+	elif [ "$PLATFORM_PRODUCT" = "2" ]; then
+			uci set omci.global.netdefconf=00base/net_default_miami
+			uci commit omci
+	elif [ "$PLATFORM_PRODUCT" = "3" ]; then
+			uci set omci.global.netdefconf=00base/net_default_AL05
+			uci commit omci
+	fi
 	chmod 755 /etc/omci/omcimain.sh
-        ##insert swhook module
-        #insmod swhook
+	##insert swhook module
+	#insmod swhook
 
 	#Now support ipq9574 for omciibc
 	#machid=$(fw_printenv machid)
@@ -149,7 +152,7 @@ start() {
 		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "1" ]; then
 			echo uni_map 0=5,1=6,2=-1,3=-1,4=-1,5=1,6=0,7=-1 > /proc/trex/mactab_ext/global
 			echo use_unimap 1 > /proc/trex/mactab_ext/global
-			echo "l2p=0,-1,-1,-1,-1,0,0,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2p=0,0,0,0,0,0,0,-1,-1" >> /etc/omci/uni_mapping
 			echo "l2eth=eth0,x,x,x,x,eth0" >> /etc/omci/uni_mapping
 		fi
 
@@ -163,15 +166,15 @@ start() {
 		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "0" ]; then
 			echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
 			echo use_unimap 1 > /proc/trex/mactab_ext/global
-                        echo "l2p=0,-1,-1,-1,-1,0,0,-1,-1" >> /etc/omci/uni_mapping
-                        echo "l2eth=eth4,x,x,x,x,eth4" >> /etc/omci/uni_mapping
+			echo "l2p=0,0,0,0,0,0,0,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2eth=eth4,x,x,x,x,eth4" >> /etc/omci/uni_mapping
 		fi
 
 		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "2" ]; then
 			echo uni_map 0=1,1=-1,2=-1,3=-1,4=-1,5=2,6=0,7=-1 > /proc/trex/mactab_ext/global
 			echo use_unimap 1 > /proc/trex/mactab_ext/global
-                        echo "l2p=0,-1,-1,-1,-1,0,0,-1,-1" >> /etc/omci/uni_mapping
-                        echo "l2eth=eth0,x,x,x,x,eth0" >> /etc/omci/uni_mapping
+			echo "l2p=0,0,0,0,0,0,0,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2eth=eth0,x,x,x,x,eth0" >> /etc/omci/uni_mapping
 		fi
 
 		if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "2" ]; then
@@ -188,27 +191,27 @@ start() {
 			echo "l2eth=eth0,eth1,eth2,eth3,eth4,eth5" >> /etc/omci/uni_mapping
 		fi
 
-                if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "3" ]; then
-                        echo uni_map 0=1,1=2,2=3,3=4,4=5,5=6,6=0,7=-1 > /proc/trex/mactab_ext/global
-                        echo use_unimap 1 > /proc/trex/mactab_ext/global
-                        echo "l2p=0,-1,-1,-1,-1,0,0,-1,-1" >> /etc/omci/uni_mapping
-                        echo "l2eth=eth5,x,x,x,x,eth5" >> /etc/omci/uni_mapping
-                fi
+		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "3" ]; then
+			echo uni_map 0=1,1=2,2=3,3=4,4=5,5=6,6=0,7=-1 > /proc/trex/mactab_ext/global
+			echo use_unimap 1 > /proc/trex/mactab_ext/global
+			echo "l2p=0,0,0,0,0,0,0,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2eth=eth5,x,x,x,x,eth5" >> /etc/omci/uni_mapping
+		fi
 
-                if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "4" ]; then
-                        echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
-                        echo use_unimap 1 > /proc/trex/mactab_ext/global
-                        echo "l2p=0,1,2,3,4,5,6,-1,-1" >> /etc/omci/uni_mapping
-                        echo "l2eth=eth0,eth1,eth2,eth3,eth5,eth4" >> /etc/omci/uni_mapping
-                fi
+		if [ "$single_mode" = "0" -a "$PLATFORM_PRODUCT" = "4" ]; then
+			echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
+			echo use_unimap 1 > /proc/trex/mactab_ext/global
+			echo "l2p=0,1,2,3,4,5,6,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2eth=eth0,eth1,eth2,eth3,eth5,eth4" >> /etc/omci/uni_mapping
+		fi
 
-                if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "4" ]; then
-                        echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
-                        echo use_unimap 1 > /proc/trex/mactab_ext/global
-                        echo "l2p=0,-1,-1,-1,-1,0,0,-1,-1" >> /etc/omci/uni_mapping
-                        echo "l2eth=eth4,x,x,x,x,eth4" >> /etc/omci/uni_mapping
-                fi
-        fi
+		if [ "$single_mode" = "1" -a "$PLATFORM_PRODUCT" = "4" ]; then
+			echo uni_map 0=1,1=2,2=3,3=4,4=6,5=5,6=0,7=-1 > /proc/trex/mactab_ext/global
+			echo use_unimap 1 > /proc/trex/mactab_ext/global
+			echo "l2p=0,0,0,0,0,0,0,-1,-1" >> /etc/omci/uni_mapping
+			echo "l2eth=eth4,x,x,x,x,eth4" >> /etc/omci/uni_mapping
+		fi
+	fi
 
 	#default mode is host mode
 	echo mode $trap_mode > /proc/trex/trap/global
@@ -235,7 +238,7 @@ start() {
 	touch /var/run_netdefault
 	[ -f /usr/bin/net_default.sh ] && /usr/bin/net_default.sh $trex_ifname $trap_mode $single_mode $cf_veip_rules_reassign
 	wait_for_network_finish
-
+	
 	#################################################################
 
 	# mark sw_active_ok flag for omci

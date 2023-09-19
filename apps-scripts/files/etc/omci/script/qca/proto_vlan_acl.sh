@@ -9,7 +9,6 @@ PROTO_VLAN_ACL_DEBUG_PATH=/var/run/proto_vlan_acl_debug
 MACTAB_EXT_GLOBAL="/proc/trex/mactab_ext/global"
 UNIMAP_FILE="/etc/omci/uni_mapping"
 
-
 SCRIPT=$0
 SOC_TYPE=`util_soc_get_chip_type | awk '{print toupper($0)}'`
 LOG_LVL=${PROTO_VLAN_DBG:-3}
@@ -20,7 +19,11 @@ zero_v6ip="0::0"
 
 uniport=
 dp_port=
+dp_port_uni=
+dp_port_trex=
 ifname=
+swacl_act_redirect=
+
 
 cidr_to_netmask() {
     value=$(( 0xffffffff ^ ((1 << (32 - $1)) - 1) ))
@@ -121,6 +124,20 @@ prefixlen_to_ipv6_mask() {
 }
 
 
+proto_vlan_max_uni_port(){
+
+	sw_logical_port_uni_mask=$(sed -n '/sw_logical_port_uni_mask/{s/.*<sw_logical_port_uni_mask>//;s/<\/sw_logical_port_uni_mask.*//;p;}' /etc/omci/omcienv.xml)
+
+	max_uni_port=0
+	for i in $(seq 0 31);do
+		if [ "$(($sw_logical_port_uni_mask >> $i))" == "0" ];then
+			break
+		fi
+		max_uni_port=$((max_uni_port+1))
+	done	
+
+	echo $max_uni_port
+}
 # Function: proto_vlan_acl_uni_to_dp_port()
 #    $1: port id
 proto_vlan_acl_uni_to_dp_port(){
@@ -151,6 +168,7 @@ proto_vlan_acl_uni_to_dp_port(){
 		fi
 	done
 
+	dp_port_uni=$dp_port
 	echo "$dp_port"
 
 	return 0
@@ -355,16 +373,29 @@ proto_vlan_acl_rule_add_acl_action(){
 	# permit
 	acl_act_str="yes"
 
-	# 11 NULL items
-	# deny, rdt to cpu, rdt to port, copy to cpu, mirror, remark dscp, remark up, remark queue, modify vlan, nest vlan, stag vid
-	acl_act_str=$acl_act_str" no no no no no no no no no no 0"
+	# 2 NULL items
+	# deny, rdt to cpu
+	acl_act_str=$acl_act_str" no no"
+
+	# rdt to port
+	if [ "$rule_revert" = "0" ]; then
+		acl_act_str=$acl_act_str" yes $dp_port_trex"
+	else
+		acl_act_str=$acl_act_str" yes $dp_port_uni"
+	fi
+
+	# 8 NULL items
+	# copy to cpu, mirror, remark dscp, remark up, remark queue, modify vlan, nest vlan, stag vid
+	acl_act_str=$acl_act_str" no no no no no no no 0"
 
 	# ctag vid
 	if [ "$vlan_mark" = "4097" ] ; then
 		acl_act_str=$acl_act_str" 0"
 	else
 		acl_act_str=$acl_act_str" "$vlan_mark
-		swacl_rule_str=$swacl_rule_str" vlanid_mark "$vlan_mark
+		if [ "$cf_add_protocol_vlan_rules" = "2" ] ; then
+			swacl_rule_str=$swacl_rule_str" vlanid_mark "$vlan_mark
+		fi
 	fi
 
 
@@ -378,12 +409,16 @@ proto_vlan_acl_rule_add_acl_action(){
 	elif [ "$vlantag_enable" = "1" -a "$vlan_mark" = "4097" -a "$pbit_mark" = "8" ] ; then
 		# ctag vid change, ctag format, ctag pri change
 		acl_act_str=$acl_act_str" yes 0 no"
-		swacl_rule_str=$swacl_rule_str" act_vlan_remove"
+		if [ "$cf_add_protocol_vlan_rules" = "2" ] ; then
+			swacl_rule_str=$swacl_rule_str" act_vlan_remove"
+		fi
 	else
 		if [ $pbit_mark -lt 8 ] ; then
 			# ctag vid change, ctag format, ctag pri change, ctag pri
 			acl_act_str=$acl_act_str" yes 1 yes "$pbit_mark
-			swacl_rule_str=$swacl_rule_str" pbit_mark "$pbit_mark
+			if [ "$cf_add_protocol_vlan_rules" = "2" ] ; then
+				swacl_rule_str=$swacl_rule_str" pbit_mark "$pbit_mark
+			fi
 		else
 			# ctag vid change, ctag format, ctag pri change
 			acl_act_str=$acl_act_str" yes 1 no"
@@ -391,7 +426,7 @@ proto_vlan_acl_rule_add_acl_action(){
 	fi
 
 	# 15 NULL items
-	# ctag cfi change, policer en, wcmp en, arp en, policy en, eg bypass, trigger intr, bypass bitmap change, enqueue priority change,
+	# ctag cfi change, policer en, wcmp en, arp en, policy en, eg bypass, trigger intr, bypass bitmap change, enqueue priority change, 
 	# internal dp change, service code change, cpu code change, sync toggle, meta data enable, qos res prec
 	acl_act_str=$acl_act_str" no no no no no no no no no no no no no no 0"
 
@@ -446,7 +481,7 @@ proto_vlan_acl_rule_add_mac(){
 	proto_vlan_acl_rule_list_id_get
 
 	# ssdk_sh acl rule add <list_id> <rule_id> <rule_nr> ,post routing enable, priority, acl pool, rule type
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 mac $acl_rule_str > /dev/null
 		#debug_log $LOG_LV_DBG "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 mac $acl_rule_str "
 		echo "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 mac $acl_rule_str" >> $PROTO_VLAN_ACL_DEBUG_PATH
@@ -457,8 +492,8 @@ proto_vlan_acl_rule_add_mac(){
 
 	if [ "$rule_revert" = "0" ]; then
 		#add swacl
-		echo rule_add $swacl_rule_str ifname $ifname > /proc/swacl/cmd
-		echo "rule_add $swacl_rule_str ifname $ifname" >> $PROTO_VLAN_ACL_DEBUG_PATH
+		echo rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect > /proc/swacl/cmd
+		echo "rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect" >> $PROTO_VLAN_ACL_DEBUG_PATH
 		#debug_log $LOG_LV_DBG "rule_add $swacl_rule_str ifname $ifname"
 	fi
 }
@@ -475,7 +510,7 @@ proto_vlan_acl_rule_add_ip4(){
 	proto_vlan_acl_rule_list_id_get
 
 	# ssdk_sh acl rule add <list_id> <rule_id> <rule_nr> ,post routing enable, priority, acl pool, rule type
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip4 $acl_rule_str > /dev/null
 		#debug_log $LOG_LV_DBG "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip4 $acl_rule_str "
 		echo "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip4 $acl_rule_str" >> $PROTO_VLAN_ACL_DEBUG_PATH
@@ -486,8 +521,8 @@ proto_vlan_acl_rule_add_ip4(){
 
 	if [ "$rule_revert" = "0" ]; then
 		#add swacl
-		echo rule_add $swacl_rule_str ifname $ifname > /proc/swacl/cmd
-		echo "rule_add $swacl_rule_str ifname $ifname" >> $PROTO_VLAN_ACL_DEBUG_PATH
+		echo rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect > /proc/swacl/cmd
+		echo "rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect" >> $PROTO_VLAN_ACL_DEBUG_PATH
 		debug_log $LOG_LV_DBG "rule_add $swacl_rule_str ifname $ifname"
 	fi
 }
@@ -505,7 +540,7 @@ proto_vlan_acl_rule_add_ip6(){
 	proto_vlan_acl_rule_list_id_get
 
 	# ssdk_sh acl rule add <list_id> <rule_id> <rule_nr> ,post routing enable, priority, acl pool, rule type
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip6 $acl_rule_str > /dev/null
 		#debug_log $LOG_LV_DBG "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip6 $acl_rule_str "
 		echo "ssdk_sh acl rule add $list_id $list_id_rule_num 1 no 0 0 ip6 $acl_rule_str" >> $PROTO_VLAN_ACL_DEBUG_PATH
@@ -516,8 +551,8 @@ proto_vlan_acl_rule_add_ip6(){
 
 	if [ "$rule_revert" = "0" ]; then
 		#add swacl
-		echo rule_add $swacl_rule_str ifname $ifname > /proc/swacl/cmd
-		echo "rule_add $swacl_rule_str ifname $ifname" >> $PROTO_VLAN_ACL_DEBUG_PATH
+		echo rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect > /proc/swacl/cmd
+		echo "rule_add $swacl_rule_str ifname $ifname $swacl_act_redirect" >> $PROTO_VLAN_ACL_DEBUG_PATH
 		#debug_log $LOG_LV_DBG "rule_add $swacl_rule_str ifname $ifname"
 	fi
 }
@@ -589,21 +624,8 @@ proto_vlan_acl_rule_revert(){
 	fi
 
 	# find revert port
-	if [ -f /etc/omci/uni_mapping ]; then
-		debug_log $LOG_LV_DBG "uni mapping"
-		dp_port=$(omci -c "info conv_uni" | grep WAN | awk '{print $2}')
-		ifname=$(omci -c "info conv_uni" | grep WAN | awk '{print $3}')
-	else
-		if [ $SOC_TYPE != "APPE" ]; then
-			debug_log $LOG_LV_DBG "HPPE -> user define bind_port=5"
-			dp_port=5
-			ifname="eth4"
-		else
-			debug_log $LOG_LV_DBG "APPE -> user define bind_port=1"
-			dp_port=1
-			ifname="eth0"
-		fi
-	fi
+	ifname=$ifname_trex
+	dp_port=$dp_port_trex
 
 	rule_revert=1
 }
@@ -793,7 +815,7 @@ proto_vlan_acl_list_bind(){
 	echo "" >> $PROTO_VLAN_ACL_DEBUG_PATH
 	echo "# ACL LIST Bind" >> $PROTO_VLAN_ACL_DEBUG_PATH
 
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		# acl list bind <list_id> <0-0:direction> <0-0:objtype> <objindex>
 		for i in $list_id_array; do
 			eval "list_id_port="$"list_id_${i}_port"
@@ -920,7 +942,7 @@ proto_vlan_acl_add(){
 
 proto_vlan_acl_flush(){
 
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		for i in $list_id_array; do
 			eval "list_id_port="$"list_id_${i}_port"
 			eval "list_id_rule_num="$"list_id_${i}_rule_num"
@@ -954,7 +976,7 @@ proto_vlan_acl_flush(){
 
 proto_vlan_acl_show(){
 
-	if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+	if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 		for i in $list_id_array; do
 			eval "list_id_port="$"list_id_${i}_port"
 			eval "list_id_rule_num="$"list_id_${i}_rule_num"
@@ -1003,7 +1025,7 @@ proto_vlan_acl_init(){
 		list_id=$((proto_vlan_list+(i-1)/8))
 		if [ $list_id -ne $prv_list_id ]; then
 			list_id_array=$list_id_array""$list_id" "
-			if [ "$cf_add_protocol_vlan_rules" = "0" ]; then
+			if [ "$cf_add_protocol_vlan_rules" = "2" ]; then
 				debug_log $LOG_LV_DBG "ssdk_sh acl list create $list_id $proto_vlan_pri"
 				ssdk_sh acl list create $list_id $proto_vlan_pri > /dev/null
 			fi
@@ -1038,6 +1060,15 @@ else
 fi
 
 cf_add_protocol_vlan_rules=$(sed -n '/cf_add_protocol_vlan_rules/{s/.*<cf_add_protocol_vlan_rules>//;s/<\/cf_add_protocol_vlan_rules.*//;p;}' /etc/omci/omcienv.xml)
+if [ "$cf_add_protocol_vlan_rules" = "1" ] ; then
+	swacl_act_redirect="act_redirect $(uci -q get omci.global.trexifname)"
+else
+	swacl_act_redirect=""
+fi
+
+ifname_trex="$(uci -q get omci.global.trexifname)"
+dp_port_trex=$(util_interface_to_port_by_unimap $ifname_trex)
+
 
 
 [ $# -ne 1 -a "$1" == "add" ] && usage;
