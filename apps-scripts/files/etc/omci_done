@@ -238,58 +238,61 @@ start() {
 	touch /var/run_netdefault
 	[ -f /usr/bin/net_default.sh ] && /usr/bin/net_default.sh $trex_ifname $trap_mode $single_mode $cf_veip_rules_reassign
 	wait_for_network_finish
-	
+
 	#################################################################
 
-	# mark sw_active_ok flag for omci
-	if [ "$PLATFORM_PRODUCT" = "3" -o "$PLATFORM_PRODUCT" = "4" ]; then
-		active=`cat /proc/boot_info/bootconfig0/rootfs/primaryboot`
+        # if not exist u-boot env, sw_xxx, set u-boot env sw_xxx
+	local is_in_trymode=$(cat /proc/upgrade_info/trymode_inprogress)
+	local age0=$(cat /proc/boot_info/bootconfig0/age)
+	local age1=$(cat /proc/boot_info/bootconfig1/age)
+
+	if [ $is_in_trymode -eq 1 ]; then
+		if [ $age0 -le $age1 ]; then
+			active=0
+		else
+			active=1
+		fi
 	else
-		active=`cat /proc/boot_info/rootfs/primaryboot`
+		if [ $age0 -ge $age1 ]; then
+			active=0
+		else
+			active=1
+		fi
 	fi
 
-	## [start], simulation only, need to be modified later
 	if [ "$active" = "1" ]; then
-		eval $(fw_printenv sw_active1 2>/dev/null)
-		[ "$sw_active1" != "1" ] && fw_setenv sw_active1 1
-
-		eval $(fw_printenv sw_active0 2>/dev/null)
-		[ "$sw_active0" != "0" ] && fw_setenv sw_active0 0
-
 		eval $(fw_printenv sw_active1_ok 2>/dev/null)
-		[ "$sw_active1_ok" != "1" ] && fw_setenv sw_active1_ok 1
+		[ "$sw_active1_ok" != "0" -a "$sw_active1_ok" != "1" ] && fw_setenv sw_active1_ok 1
 
 		eval $(fw_printenv sw_active0_ok 2>/dev/null)
-		[ "$sw_active0_ok" != "0" ] && fw_setenv sw_active0_ok 0
+		[ "$sw_active0_ok" != "0" -a "$sw_active0_ok" != "1" ] && fw_setenv sw_active0_ok 0
 
 		eval $(fw_printenv sw_commit 2>/dev/null)
-		[ "$sw_commit" != "1" ] && fw_setenv sw_commit 1
+		[ "$sw_commit" != "0" -a "$sw_commit" != "1" ] && fw_setenv sw_commit 1
+
+		eval $(fw_printenv sw_valid0 2>/dev/null)
+		[ "$sw_valid0" != "0" -a "$sw_valid0" != "1" ] && fw_setenv sw_valid0 0
+
+		eval $(fw_printenv sw_valid1 2>/dev/null)
+		[ "$sw_valid1" != "0" -a "$sw_valid1" != "1" ] && fw_setenv sw_valid1 1
 	else
-		eval $(fw_printenv sw_active0 2>/dev/null)
-		[ "$sw_active0" != "1" ] && fw_setenv sw_active0 1
-
-		eval $(fw_printenv sw_active1 2>/dev/null)
-		[ "$sw_active1" != "0" ] && fw_setenv sw_active1 0
-
 		eval $(fw_printenv sw_active0_ok 2>/dev/null)
-		[ "$sw_active0_ok" != "1" ] && fw_setenv sw_active0_ok 1
+		[ "$sw_active0_ok" != "0" -a "$sw_active0_ok" != "1" ] && fw_setenv sw_active0_ok 1
 
 		eval $(fw_printenv sw_active1_ok 2>/dev/null)
-		[ "$sw_active1_ok" != "0" ] && fw_setenv sw_active1_ok 0
+		[ "$sw_active1_ok" != "0" -a "$sw_active1_ok" != "1" ] && fw_setenv sw_active1_ok 0
 
 		eval $(fw_printenv sw_commit 2>/dev/null)
-		[ "$sw_commit" != "0" ] && fw_setenv sw_commit 0
-	fi
+		[ "$sw_commit" != "0" -a "$sw_commit" != "1" ] && fw_setenv sw_commit 0
 
+		eval $(fw_printenv sw_valid0 2>/dev/null)
+		[ "$sw_valid0" != "0" -a "$sw_valid0" != "1" ] && fw_setenv sw_valid0 1
+
+		eval $(fw_printenv sw_valid1 2>/dev/null)
+		[ "$sw_valid1" != "0" -a "$sw_valid1" != "1" ] && fw_setenv sw_valid1 0
+	fi
 	eval $(fw_printenv sw_tryactive 2>/dev/null)
 	[ "$sw_tryactive" != "2" ] && fw_setenv sw_tryactive 2
-
-	eval $(fw_printenv sw_valid0 2>/dev/null)
-	[ "$sw_valid0" != "1" ] && fw_setenv sw_valid0 1
-
-	eval $(fw_printenv sw_valid1 2>/dev/null)
-	[ "$sw_valid1" != "1" ] && fw_setenv sw_valid1 1
-	## [End]
 
 	[ -f /etc/omci/script/qca/mcast_acl.sh ] && /etc/omci/script/qca/mcast_acl.sh init&
 
