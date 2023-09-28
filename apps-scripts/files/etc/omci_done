@@ -301,3 +301,63 @@ start() {
 	[ -f /etc/omci/omcimain.sh ] && /etc/omci/omcimain.sh start&
 	# [ -f /usr/bin/omci ] && omci -c "misc console off"
 }
+
+stop() {
+        local omci_script
+        local trex_dev=omciibc
+        # setting to speedup the module removal
+        if [ -d /proc/trex ]; then
+                # trex_dev: enp2s0.2184 (up), target revision: 0x4a (2021w10), pmci_id: 0x46e9, asic_init: 1
+                set - $(cat /proc/trex/sys/global |grep trex_dev)
+                echo "timeout 10 60" > /proc/trex/sys/ibc
+                echo "regrw_retry 0" > /proc/trex/sys/ibc
+                echo "timer_interval 1000 1000 1000" > /proc/trex/sys/intr
+                echo "drop_all 1" > /proc/trex/trap/global
+        fi
+        omci_script=""
+        if [ -f /usr/sbin/omcimain.sh ]; then
+                omci_script=/usr/sbin/omcimain.sh
+        elif [ -f /etc/init.d/omcimain.sh ]; then
+                omci_script=/etc/init.d/omcimain.sh
+        elif [ -f /etc/omci/omcimain.sh ]; then
+                omci_script=/etc/omci/omcimain.sh
+        elif [ -f /etc/omci/00base/script/omcimain.sh ]; then
+                omci_script=/etc/omci/00base/script/omcimain.sh
+        fi
+
+
+        if [ ! -z "$omci_script" ]; then
+                echo "stop omci"
+                $omci_script stop
+        fi
+
+        if [ -d /proc/trex ]; then
+                echo "unload trex driver from omciibc"
+                if lsmod|grep -q ^trex_ifhost; then
+                        ifconfig ifhost_wan down
+                        ifconfig ifhost_lan down
+                        rmmod trex_ifhost
+                fi
+                if lsmod|grep -q ^trex_iftrap; then
+                        ifconfig iftrap_wan down
+                        ifconfig iftrap_lan down
+                        rmmod trex_iftrap
+                fi
+                if lsmod|grep -q ^trex_ifomci; then
+                        ifconfig ifomci down
+                        rmmod trex_ifomci
+                fi
+                for mod in trex_discan trex_otag trex_sniffer trex_vtagid_ext trex_mactab_ext trex_xge_ext trex_syscall trex trex_os ; do
+                        if lsmod|grep -q ^$mod; then
+                                rmmod $mod
+                        fi
+                done
+
+                if lsmod|grep -q ^$trex_dev; then
+                        ifconfig $trex_dev down
+                        rmmod $trex_dev
+                fi
+        fi
+
+
+}
