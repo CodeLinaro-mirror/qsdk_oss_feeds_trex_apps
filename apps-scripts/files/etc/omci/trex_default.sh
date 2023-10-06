@@ -113,3 +113,6 @@ fi
 #set color marking
 echo option de_drop_threshold 2048 > /proc/trex/tm/us_pq
 echo option de_drop_threshold 2048 > /proc/trex/tm/ds_pq
+
+# disable burst profile sw_ploam handler by default
+echo bstpf_support 0 > /proc/trex/gpon/sw_ploam
