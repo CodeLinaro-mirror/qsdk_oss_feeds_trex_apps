@@ -148,7 +148,7 @@ util_port_to_interface(){
 					5)	ifname="eth1";;
 					6)	ifname="eth2";;
 				esac
-			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" ];then
+			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
 				case $port in
 					1)	ifname="eth1";;
 					2)	ifname="eth0";;
@@ -219,7 +219,7 @@ util_interface_to_port(){
 					eth1)	port="5";;
 					eth2)	port="6";;
 				esac
-			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" ];then
+			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
 				case $ifname in
 					eth0)	port="2";;
 					eth1)	port="1";;
