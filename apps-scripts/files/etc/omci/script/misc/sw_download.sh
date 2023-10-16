@@ -110,14 +110,6 @@ case $1 in
 				[ -f /usr/bin/logger ] && logger -p4 -t FIRMWARE "firmware upgrade success"
 			fi
 			free_mem "after sysupgrade_omci"
-			eval $(fw_printenv sw_commit 2>/dev/null)
-			if [ "$sw_commit" != "1" ]; then
-				fw_setenv sw_valid1 1
-				fw_setenv sw_valid0 0
-			else
-				fw_setenv sw_valid1 0
-				fw_setenv sw_valid0 1
-			fi
 			rm -f $2.$$
 			rm -f $ENV_FOR_ME7
 
@@ -140,7 +132,6 @@ case $1 in
 	commit)
 			commit_bootconfig $2
 			logmsg "commit instance $2.$$"
-			fw_setenv sw_commit $2
 			[ -f $ENV_FOR_ME7 ] && rm -f $ENV_FOR_ME7
 			;;
 	commit_voip_config)
