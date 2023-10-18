@@ -15,7 +15,7 @@ POTS_SUPPORT=none
 if [ "$machineid"  = "8050001" ]; then
 TREX_IFNAME=eth0
 PLATFORM_PRODUCT=1
-elif [ "$machineid"  = "8060001" -o "$machineid"  = "8060002" -o "$machineid"  = "80600201" ];then
+elif [ "$machineid"  = "8060001" -o "$machineid"  = "8060002" -o "$machineid"  = "8060201" ];then
 TREX_IFNAME=eth0
 PLATFORM_PRODUCT=2
 elif [ "$machineid"  = "8050003" ];then
