@@ -83,10 +83,14 @@ if [ -z "$1" ] || [ "$1" == "help" ]; then
 fi
 
 ifname=$1
-if [ -f /etc/omci/olt_vendor ]; then
-	olt=$(cat /etc/omci/olt_vendor)
-else
-	olt=""
+
+olt=$(uci -q get omci.global.olt_vendor)
+if [ -z "$olt" ]; then
+	if [ -f /etc/omci/olt_vendor ]; then
+		olt=$(cat /etc/omci/olt_vendor)
+	else
+		olt=""
+	fi
 fi
 debug_log $LOG_LV_DBG "olt_vendor=$olt"
 tmpfile=/var/run/set_dhcp.$ifname.$$

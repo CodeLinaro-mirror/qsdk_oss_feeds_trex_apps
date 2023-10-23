@@ -7,7 +7,14 @@ BRIDGE_EVENT_FLAG=1
 ifname=${ifname:-$(uci -q get omci.global.trexifname)}
 trap_mode=${trap_mode:-$(uci -q get omci.global.trapmode)}
 single_mode=${single_mode:-$(uci -q get omci.global.singlemode)}
-olt=$(cat /etc/omci/olt_vendor)
+olt=$(uci -q get omci.global.olt_vendor)
+if [ -z "$olt" ]; then
+	if [ -f /etc/omci/olt_vendor ]; then
+		olt=$(cat /etc/omci/olt_vendor)
+	else
+		olt=""
+	fi
+fi
 
 debug_log $LOG_LV_DBG "set igmp route $ifname"
 echo 0 > /proc/sys/net/ipv6/conf/$ifname/disable_ipv6

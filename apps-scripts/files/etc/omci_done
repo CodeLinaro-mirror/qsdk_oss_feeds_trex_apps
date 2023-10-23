@@ -103,17 +103,6 @@ start() {
 		POTS_SUPPORT=none
 	fi
 
-	if [ -f /etc/omci/script/misc/ubi_mount.sh ]; then
-		/etc/omci/script/misc/ubi_mount.sh mount NVRAM /nvram
-	else
-		NVRAM_MTD=$(cat /proc/mtd | grep NVRAM | cut -d: -f 1 | cut -dd -f 2 | sed 's/[ \t]//g' )
-		if [ ! -z $NVRAM_MTD ]; then
-			ubiattach /dev/ubi_ctrl -m $NVRAM_MTD -O 2048
-			[ ! -d /nvram ] && mkdir -p /nvram
-			mount -t ubifs ubi2:NVRAM /nvram
-		fi
-	fi
-
 	if [ "$PLATFORM_PRODUCT" = "1" ]; then
 			uci set omci.global.netdefconf=00base/net_defaultP3
 			uci commit omci
@@ -125,6 +114,22 @@ start() {
 			uci commit omci
 	fi
 	chmod 755 /etc/omci/omcimain.sh
+
+	[ -f /etc/omci/omcimain.sh ] && /etc/omci/omcimain.sh preinit $trex_ifname $single_mode $PLATFORM_PRODUCT $POTS_SUPPORT $trap_mode
+
+	use_gpon_file=`cat /etc/omci/omcienv.xml | grep misc_use_gpon_dat_enable | cut -d">" -f2 | cut -d"<" -f1`
+	if [ "$use_gpon_file" = "1" ]; then
+		if [ -f /etc/omci/script/misc/ubi_mount.sh ]; then
+	                /etc/omci/script/misc/ubi_mount.sh mount NVRAM /nvram
+		else
+			NVRAM_MTD=$(cat /proc/mtd | grep NVRAM | cut -d: -f 1 | cut -dd -f 2 | sed 's/[ \t]//g' )
+			if [ ! -z $NVRAM_MTD ]; then
+	                        ubiattach /dev/ubi_ctrl -m $NVRAM_MTD -O 2048
+	                        [ ! -d /nvram ] && mkdir -p /nvram
+	                        mount -t ubifs ubi2:NVRAM /nvram
+	                fi
+		fi
+	fi
 	##insert swhook module
 	#insmod swhook
 
@@ -229,16 +234,13 @@ start() {
 		single_enable=0
 	fi
 
-	[ -f /etc/omci/omcimain.sh ] && /etc/omci/omcimain.sh preinit $trex_ifname $single_enable $PLATFORM_PRODUCT $POTS_SUPPORT
-
-
 	cf_veip_rules_reassign=$(sed -n '/cf_veip_rules_reassign/{s/.*<cf_veip_rules_reassign>//;s/<\/cf_veip_rules_reassign.*//;p;}' /etc/omci/omcienv.xml)
 
 	#set default network config
 	touch /var/run_netdefault
 	[ -f /usr/bin/net_default.sh ] && /usr/bin/net_default.sh $trex_ifname $trap_mode $single_mode $cf_veip_rules_reassign
 	wait_for_network_finish
-
+	
 	#################################################################
 
         # if not exist u-boot env, sw_xxx, set u-boot env sw_xxx

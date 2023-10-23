@@ -1,27 +1,25 @@
 #!/bin/sh
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/etc/init.d:/etc/bin; export PATH
 
-# cmd option ###############################################################
-trap_model=$(cat /proc/trex/trap/global | grep mode=0)
-single_mode=1
-trex_ifx=eth4
-pots_support=none
-
 omci_preinit () {
+	local trap_model=${5:-$(cat /proc/trex/trap/global | grep mode | cut -d"=" -f2 |  cut -d" (" -f1)}
+	local single_mode=1
+	local trex_ifx=eth4
+	local pots_support=none
+
 	local p olt_vendor onu_model
 	local qca_model
 	local omci_vendor
 	local platform_product=0
-	
 	
 	[ "$1" != "" ] && trex_ifx=$1
 	[ "$2" != "" ] && single_mode=$2
  	[ "$3" != "" ] && platform_product=$3
 	[ "$4" != "" ] && pots_support=$4
 	
-	if [ ! -z "$trap_model" -a  "$single_mode" != "1" ]; then
+	if [ "$trap_model" = "0" ]; then
 		qca_model=qcahost		
-	elif [ "$single_mode" = "1" ]; then
+	elif [ "$trap_model" = "1" -a "$single_mode" = "1" ]; then
 		qca_model=qcaanisingle			
 	else
 		qca_model=qcaani				
@@ -32,7 +30,7 @@ omci_preinit () {
 	echo "qcamodel =$qca_model " > /dev/console
 	
 	# get onu_model
-	[ -f /nvram/onu.dat ] && . /nvram/onu.dat
+	#[ -f /nvram/onu.dat ] && . /nvram/onu.dat
 	
 	onu_model=$qca_model
 	
@@ -208,8 +206,36 @@ stop () {
 	return 0
 }
 
+get_onu_loid () {
+	local loid
+	loid=$(fw_printenv onu_loid | cut -d '=' -f 2)
+	echo -ne $loid
+	return 0
+}
+
+get_onu_loid_passwrd () {
+        local lpasswrd
+        lpasswrd=$(fw_printenv onu_loid_password | cut -d '=' -f 2)
+        echo -ne $lpasswrd
+        return 0
+}
+
+get_onu_psk () {
+        local onupsk
+        onupsk=$(fw_printenv onu_psk | cut -d '=' -f 2)
+        echo -ne $onupsk
+        return 0
+}
+
+set_onu_regid () {
+        local onu_regid
+        fw_setenv onu_regid $1
+        return 0
+}
+
 usage () {
-	echo "$0 [start|stop|restart]"
+
+	echo "$0 [start|stop|restart|get_onu_loid|get_onu_loid_passwrd|get_onu_psk|set_onu_regid]"
 	exit 1
 }
 
@@ -226,17 +252,28 @@ for action in $1; do
 				;;
 		stop)		stop
 				;;
-		preinit)	omci_preinit $2 $3 $4 $5
+		preinit)	omci_preinit $2 $3 $4 $5 $6
 				;;
 		restart)	stop; sleep 3;start
 				;;
-		*)		usage
+		get_onu_loid)	get_onu_loid
+				;;
+		get_onu_loid_passwrd)    get_onu_loid_passwrd
+				;;
+		get_onu_psk)	get_onu_psk
+				;;
+		set_onu_regid)	set_onu_regid $2
+				;;
+		*)              usage
 				;;
 	esac
 	
 	
 	if [ $? = "0" ] ; then
-		echo $0 $action ok
+		if [ "$action" != "get_onu_loid" -a "$action" != "get_onu_loid_passwrd" -a "$action" != "get_onu_psk" ]; then
+                        echo $0 $action ok
+                fi
+
 	else
 		echo $0 $action error
 		err=1
