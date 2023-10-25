@@ -4,6 +4,7 @@
 # variable=xxx /etc/pots/pots_add.sh pots 0
 # variable=xxx /etc/pots/pots_add.sh pots 1
 
+
 help() {
 	echo "Usage:"
 	echo "$0 general"
@@ -19,12 +20,18 @@ add_dial_plan() {
 	echo del pots.dial_plan$pots_instance >> $tmpfile
 	for i in $(seq 1 $dial_plan_table_max_size); do
 		str=dial_plan${i}
-		[ ! -z "$(eval echo "\$$str")" ] && digitmap="$digitmap $(eval echo "\$$str")"
+		if [ ! -z "$(eval echo "\$$str")" ]; then
+			if [ -z "$digitmap" ]; then
+				digitmap="$(eval echo "\$$str")"
+			else
+				digitmap="$digitmap $(eval echo "\$$str")"
+			fi
+		fi
 	done
 	if [ ! -z "$digitmap" ] ; then
 		echo set pots.dial_plan$pots_instance=dial_plan >> $tmpfile
 		echo set pots.dial_plan$pots_instance.pots=pots$pots_instance >> $tmpfile
-		echo set_list pots.dial_plan$pots_instance.digitmap="$digitmap" >> $tmpfile
+		echo add_list pots.dial_plan$pots_instance.digitmap="$digitmap" >> $tmpfile
 	fi
 }
 
@@ -130,6 +137,19 @@ case $section_name in
 esac
 
 echo commit pots >> $tmpfile
-/usr/bin/util_uci -f $tmpfile
-reload_config
+
+# Apply settings
+if [ -f /usr/bin/util_uci ]; then
+	/usr/bin/util_uci -f $tmpfile
+elif [ ! -z $(which uci) ]; then
+	uci -f $tmpfile batch
+else
+	echo "$0: No uci tool" > /dev/console
+fi
+
+if [ ! -z $(which reload_config) ] ; then
+	reload_config
+else
+	echo "$0: No reload_config tool" > /dev/console
+fi
 rm -f $tmpfile

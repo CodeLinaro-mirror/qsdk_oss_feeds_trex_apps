@@ -4,8 +4,14 @@
 #/etc/pots/pots_config_kv.sh pots0
 #/etc/pots/pots_config_kv.sh pots0 dial_plan
 
+
 help() {
 	echo "$0 <general|pots0|pots1> [dial_plan]"
+}
+
+get_setting() {
+	uci_bin="/sbin/uci"
+	echo `$uci_bin -q get $1`
 }
 
 if [ -z "$1" ]; then
@@ -15,84 +21,81 @@ fi
 
 if [ x"$2" == x"dial_plan" ]; then
 	for i in 0 1 ; do
-		pots_name=`ubus call uci get "{\"config\":\"pots\",\"section\":\"dial_plan$i\"}" | jsonfilter -e '@.values.pots'`
+		pots_name=$(get_setting pots.dial_plan$i.pots)
 		if [ x"$pots_name" == x"$1" ]; then
-			ubus call uci get "{\"config\":\"pots\",\"section\":\"dial_plan$i\"}" | jsonfilter -e '@.values.digitmap[@]'
+			for digitmap in $(get_setting pots.dial_plan$i.digitmap); do echo $digitmap; done
 			break
 		fi
 	done
+elif [ x"$1" == x"general" ]; then
+	echo "sip_mode=$(get_setting pots.$1.sip_mode)"
 else
-	ubus call uci get "{\"config\":\"pots\",\"section\":\"$1\"}" \
-		| jsonfilter -e sip_mode='@.values.sip_mode' \
-			     -e administrative_state='@.values.administrative_state' \
-			     -e impedance='@.values.impedance' \
-			     -e rxgain='@.values.rxgain' \
-			     -e txgain='@.values.txgain' \
-			     -e user='@.values.user' \
-			     -e display_name='@.values.display_name' \
-			     -e auth_user='@.values.auth_user' \
-			     -e auth_password='@.values.auth_password' \
-			     -e registrar='@.values.registrar' \
-			     -e proxy='@.values.proxy' \
-			     -e outbound_proxy='@.values.outbound_proxy' \
-			     -e primary_dns='@.values.primary_dns' \
-			     -e secondary_dns='@.values.secondary_dns' \
-			     -e sip_reg_exp_time='@.values.sip_reg_exp_time' \
-			     -e sip_rereg_head_start_time='@.values.sip_rereg_head_start_time' \
-			     -e domain='@.values.domain' \
-			     -e tcpudp_port='@.values.tcpudp_port' \
-			     -e tcpudp_protocol='@.values.tcpudp_protocol' \
-			     -e tcpudp_tos='@.values.tcpudp_tos' \
-			     -e iphost_devname='@.values.iphost_devname' \
-			     -e iphost_addr='@.values.iphost_addr' \
-			     -e dial_plan_table_max_size='@.values.dial_plan_table_max_size' \
-			     -e dial_critical_timeout='@.values.dial_critical_timeout' \
-			     -e dial_partial_timeout='@.values.dial_partial_timeout' \
-			     -e voicemail_server='@.values.voicemail_server' \
-			     -e sub_exp_time='@.values.sub_exp_time' \
-			     -e release_timer='@.values.release_timer' \
-			     -e roh_timer='@.values.roh_timer' \
-			     -e cid_calling_number='@.values.cid_calling_number' \
-			     -e cid_calling_name='@.values.cid_calling_name' \
-			     -e cid_blocking='@.values.cid_blocking' \
-			     -e cid_anonymous_blocking='@.values.cid_anonymous_blocking' \
-			     -e call_waiting='@.values.call_waiting' \
-			     -e call_waiting_cid='@.values.call_waiting_cid' \
-			     -e call_3way='@.values.call_3way' \
-			     -e call_transfer='@.values.call_transfer' \
-			     -e call_do_not_disturb='@.values.call_do_not_disturb' \
-			     -e flash_on_emergency_service_call='@.values.flash_on_emergency_service_call' \
-			     -e mwi_special_dial_tone='@.values.mwi_special_dial_tone' \
-			     -e mwi_visual_indication='@.values.mwi_visual_indication' \
-			     -e direct_connect='@.values.direct_connect' \
-			     -e direct_connect_uri='@.values.direct_connect_uri' \
-			     -e direct_connect_dial_tone_delay_option='@.values.direct_connect_dial_tone_delay_option' \
-			     -e direct_connect_dial_tone_delay_time='@.values.direct_connect_dial_tone_delay_time' \
-			     -e fax_mode='@.values.fax_mode' \
-			     -e oob_dtmf='@.values.oob_dtmf' \
-			     -e codec_1='@.values.codec_1' \
-			     -e pkt_period_1='@.values.pkt_period_1' \
-			     -e silence_suppression_1='@.values.silence_suppression_1' \
-			     -e codec_2='@.values.codec_2' \
-			     -e pkt_period_2='@.values.pkt_period_2' \
-			     -e silence_suppression_2='@.values.silence_suppression_2' \
-			     -e codec_3='@.values.codec_3' \
-			     -e pkt_period_3='@.values.pkt_period_3' \
-			     -e silence_suppression_3='@.values.silence_suppression_3' \
-			     -e codec_4='@.values.codec_4' \
-			     -e pkt_period_4='@.values.pkt_period_4' \
-			     -e silence_suppression_4='@.values.silence_suppression_4' \
-			     -e rtp_local_port_min='@.values.rtp_local_port_min' \
-			     -e rtp_local_port_max='@.values.rtp_local_port_max' \
-			     -e rtp_dscp='@.values.rtp_dscp' \
-			     -e jitter_target='@.values.jitter_target' \
-			     -e jitter_buff_max='@.values.jitter_buff_max' \
-			     -e echo_cancel='@.values.echo_cancel' \
-			     -e pstn_protocol_variant='@.values.pstn_protocol_variant' \
-			     -e hook_flash_min_time='@.values.hook_flash_min_time' \
-			     -e hook_flash_max_time='@.values.hook_flash_max_time' \
-			     -e ringing_event_224='@.values.ringing_event_224' \
-		| sed -e "s/; export /\n/g" -e "s/;//g" -e "s/^export //" \
-		| sed -e "s/='/=/" -e "s/'$//" -e "s/'.$//"
-	echo ""
+	echo "administrative_state=$(get_setting pots.$1.administrative_state)"
+	echo "impedance=$(get_setting pots.$1.impedance)"
+	echo "rxgain=$(get_setting pots.$1.rxgain)"
+	echo "txgain=$(get_setting pots.$1.txgain)"
+	echo "user=$(get_setting pots.$1.user)"
+	echo "display_name=$(get_setting pots.$1.display_name)"
+	echo "auth_user=$(get_setting pots.$1.auth_user)"
+	echo "auth_password=$(get_setting pots.$1.auth_password)"
+	echo "registrar=$(get_setting pots.$1.registrar)"
+	echo "proxy=$(get_setting pots.$1.proxy)"
+	echo "outbound_proxy=$(get_setting pots.$1.outbound_proxy)"
+	echo "primary_dns=$(get_setting pots.$1.primary_dns)"
+	echo "secondary_dns=$(get_setting pots.$1.secondary_dns)"
+	echo "sip_reg_exp_time=$(get_setting pots.$1.sip_reg_exp_time)"
+	echo "sip_rereg_head_start_time=$(get_setting pots.$1.sip_rereg_head_start_time)"
+	echo "domain=$(get_setting pots.$1.domain)"
+	echo "tcpudp_port=$(get_setting pots.$1.tcpudp_port)"
+	echo "tcpudp_protocol=$(get_setting pots.$1.tcpudp_protocol)"
+	echo "tcpudp_tos=$(get_setting pots.$1.tcpudp_tos)"
+	echo "iphost_devname=$(get_setting pots.$1.iphost_devname)"
+	echo "iphost_addr=$(get_setting pots.$1.iphost_addr)"
+	echo "dial_plan_table_max_size=$(get_setting pots.$1.dial_plan_table_max_size)"
+	echo "dial_critical_timeout=$(get_setting pots.$1.dial_critical_timeout)"
+	echo "dial_partial_timeout=$(get_setting pots.$1.dial_partial_timeout)"
+	echo "voicemail_server=$(get_setting pots.$1.voicemail_server)"
+	echo "sub_exp_time=$(get_setting pots.$1.sub_exp_time)"
+	echo "release_timer=$(get_setting pots.$1.release_timer)"
+	echo "roh_timer=$(get_setting pots.$1.roh_timer)"
+	echo "cid_calling_number=$(get_setting pots.$1.cid_calling_number)"
+	echo "cid_calling_name=$(get_setting pots.$1.cid_calling_name)"
+	echo "cid_blocking=$(get_setting pots.$1.cid_blocking)"
+	echo "cid_anonymous_blocking=$(get_setting pots.$1.cid_anonymous_blocking)"
+	echo "call_waiting=$(get_setting pots.$1.call_waiting)"
+	echo "call_waiting_cid=$(get_setting pots.$1.call_waiting_cid)"
+	echo "call_3way=$(get_setting pots.$1.call_3way)"
+	echo "call_transfer=$(get_setting pots.$1.call_transfer)"
+	echo "call_do_not_disturb=$(get_setting pots.$1.call_do_not_disturb)"
+	echo "flash_on_emergency_service_call=$(get_setting pots.$1.flash_on_emergency_service_call)"
+	echo "mwi_special_dial_tone=$(get_setting pots.$1.mwi_special_dial_tone)"
+	echo "mwi_visual_indication=$(get_setting pots.$1.mwi_visual_indication)"
+	echo "direct_connect=$(get_setting pots.$1.direct_connect)"
+	echo "direct_connect_uri=$(get_setting pots.$1.direct_connect_uri)"
+	echo "direct_connect_dial_tone_delay_option=$(get_setting pots.$1.direct_connect_dial_tone_delay_option)"
+	echo "direct_connect_dial_tone_delay_time=$(get_setting pots.$1.direct_connect_dial_tone_delay_time)"
+	echo "fax_mode=$(get_setting pots.$1.fax_mode)"
+	echo "oob_dtmf=$(get_setting pots.$1.oob_dtmf)"
+	echo "codec_1=$(get_setting pots.$1.codec_1)"
+	echo "pkt_period_1=$(get_setting pots.$1.pkt_period_1)"
+	echo "silence_suppression_1=$(get_setting pots.$1.silence_suppression_1)"
+	echo "codec_2=$(get_setting pots.$1.codec_2)"
+	echo "pkt_period_2=$(get_setting pots.$1.pkt_period_2)"
+	echo "silence_suppression_2=$(get_setting pots.$1.silence_suppression_2)"
+	echo "codec_3=$(get_setting pots.$1.codec_3)"
+	echo "pkt_period_3=$(get_setting pots.$1.pkt_period_3)"
+	echo "silence_suppression_3=$(get_setting pots.$1.silence_suppression_3)"
+	echo "codec_4=$(get_setting pots.$1.codec_4)"
+	echo "pkt_period_4=$(get_setting pots.$1.pkt_period_4)"
+	echo "silence_suppression_4=$(get_setting pots.$1.silence_suppression_4)"
+	echo "rtp_local_port_min=$(get_setting pots.$1.rtp_local_port_min)"
+	echo "rtp_local_port_max=$(get_setting pots.$1.rtp_local_port_max)"
+	echo "rtp_dscp=$(get_setting pots.$1.rtp_dscp)"
+	echo "jitter_target=$(get_setting pots.$1.jitter_target)"
+	echo "jitter_buff_max=$(get_setting pots.$1.jitter_buff_max)"
+	echo "echo_cancel=$(get_setting pots.$1.echo_cancel)"
+	echo "pstn_protocol_variant=$(get_setting pots.$1.pstn_protocol_variant)"
+	echo "hook_flash_min_time=$(get_setting pots.$1.hook_flash_min_time)"
+	echo "hook_flash_max_time=$(get_setting pots.$1.hook_flash_max_time)"
+	echo "ringing_event_224=$(get_setting pots.$1.ringing_event_224)"
 fi
