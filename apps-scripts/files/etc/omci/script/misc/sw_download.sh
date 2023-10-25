@@ -8,6 +8,9 @@ ENV_FOR_SELECT_IMAGE=/var/run/swimage/env_for_select_image.log
 STATUS_FILE="/dev/null"
 DEV_MSG=/dev/console
 
+#0:OMCI, 1:OPENWRT
+VERSION_PREFERER=1
+
 version=
 sw_version_alternate=
 
@@ -43,12 +46,22 @@ dump_env_get_version() {
 		fi
 	fi
 
-	if [ -f /etc/omci/image_version ]; then
-		version=`cat /etc/omci/image_version | grep "version" | cut -d'=' -f2`
-	fi
+	if [ "$VERSION_PREFERER" = "0" ]; then
+		if [ -f /etc/omci/image_version ]; then
+			version=`cat /etc/omci/image_version | grep "version" | cut -d'=' -f2`
+		fi
 
-	if [ -z $version ]; then
-		version=`cat /etc/openwrt_version`
+		if [ -z $version ]; then
+			version=`cat /etc/openwrt_version | cut -c 1-13`
+		fi
+	else
+		if [ -f /etc/openwrt_version ]; then
+			version=`cat /etc/openwrt_version | cut -c 1-13`
+		fi
+
+		if [ -z $version ]; then
+			version=`cat /etc/omci/image_version | grep "version" | cut -d'=' -f2`
+		fi
 	fi
 
 	[ ! -d /var/run/swimage/Rimage1 ] && mkdir /var/run/swimage/Rimage1
@@ -56,12 +69,23 @@ dump_env_get_version() {
 	ubiattach -p /dev/${mtdpart} > /dev/null 2>&1
 
 	if mount -t squashfs /dev/mtdblock`cat /proc/mtd | grep "ubi_rootfs" | tail -n 1 |cut -d':' -f1|cut -c4-` /var/run/swimage/Rimage1/ -o ro; then
-		if [ -f /var/run/swimage/Rimage1/etc/omci/image_version ]; then
-			sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/omci/image_version | grep "version" | cut -d'=' -f2`
-		fi
+		if [ "$VERSION_PREFERER" = "0" ]; then
+			if [ -f /var/run/swimage/Rimage1/etc/omci/image_version ]; then
+				sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/omci/image_version | grep "version" | cut -d'=' -f2`
+			fi
 
-		if [ -z $sw_version_alternate ]; then
-			sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/openwrt_version`
+			if [ -z $sw_version_alternate ]; then
+				sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/openwrt_version | cut -c 1-13`
+			fi
+		else
+			if [ -f /var/run/swimage/Rimage1/etc/openwrt_version ]; then
+				sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/openwrt_version | cut -c 1-13`
+			fi
+
+			if [ -z $sw_version_alternate ]; then
+				sw_version_alternate=`cat /var/run/swimage/Rimage1/etc/omci/image_version | grep "version" | cut -d'=' -f2`
+			fi
+
 		fi
 		umount /var/run/swimage/Rimage1/ > /dev/null 2>&1
 	fi
