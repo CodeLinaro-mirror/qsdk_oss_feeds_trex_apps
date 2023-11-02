@@ -5,6 +5,8 @@
 
 #SERIAL_NUM=TREX00000001
 #REG_ID=DEFAULT
+#reset bosa
+/etc/init.d/bosa.sh reset
 
 SERIAL_NUM=$(fw_printenv onu_serial | cut -d '=' -f 2)
 

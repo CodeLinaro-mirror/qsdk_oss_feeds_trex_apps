@@ -579,17 +579,29 @@ bosa_reset () {
 		[ -z "$dev" -a $ret2 -ne 255 ] && dev=$dev2
 	fi
 	[ -z "$dev" ] && exit
+	
+	if [ "$dev" = "0x4F" ]; then
+		# Enter MACOM password for Table 04h access
+		echo "Reset MACOM M02180 laser driver" > /dev/console
+		i2c_write $dev 0x7F 0x00
+		i2c_write $dev 0x7B 0x53
+		i2c_write $dev 0x7C 0x60
+		i2c_write $dev 0x7D 0x67
+		i2c_write $dev 0x7E 0x73
 
-	# Enter MACOM password for Table 04h access
-	i2c_write $dev 0x7F 0x00
-	i2c_write $dev 0x7B 0x53
-	i2c_write $dev 0x7C 0x60
-	i2c_write $dev 0x7D 0x67
-	i2c_write $dev 0x7E 0x73
+		# Initiate soft_reset
+		i2c_write $dev 0x7F 0x04
+		i2c_write $dev 0x9D 0x02
+	fi
 
-	# Initiate soft_reset
-	i2c_write $dev 0x7F 0x04
-	i2c_write $dev 0x9D 0x02
+	if [ "$dev" = "0x51" ]; then
+		echo "Reset Semtech GN28L98 laser driver" > /dev/console
+		i2c_write $dev 0x7B 0x5D
+		i2c_write $dev 0x7C 0x2C
+		i2c_write $dev 0x7D 0x6A
+		i2c_write $dev 0x7E 0xC9
+		i2c_write $dev 0x7F 0x8B
+	fi
 }
 
 bosa_report_raw () {
