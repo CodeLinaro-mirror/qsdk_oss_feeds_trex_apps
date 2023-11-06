@@ -60,8 +60,11 @@ echo "serdes_idle_pattern 0x55aa55aa" 	> /proc/trex/gpon/mac
 # this is required for tibit olt key exchange
 echo "timer_tk4_num 1000" 		> /proc/trex/gpon/mac
 
-# so onu can see ploamu flag after burst 4
-echo "burst_onu_limit 16" 		> /proc/trex/gpon/mac
+# enable onu to see ploamu flag after burst 4
+echo "burst_onu_limit 16"		> /proc/trex/gpon/mac
+
+# enable fsm sync for O6
+echo "actfsm_resync_enable 0x11"	> /proc/trex/gpon/mac
 
 #echo "debug 1" > /proc/trex/global
 echo "debug 1" > /proc/trex/gpon/global
