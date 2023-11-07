@@ -6,8 +6,7 @@ SSDK_V3002="3.0.0.2"
 OMCIIBC="/proc/omciibc"
 MACTAB_EXT_GLOBAL="/proc/trex/mactab_ext/global"
 UNIMAP_FILE="/etc/omci/uni_mapping"
-UNIMAP_SUPPORT=0
-SYS_PORTINFO_SUPPORT=0
+UNIMAP_SUPPORT=1
 UCI_SUPPORT=1
 OMCIIBC_SUPPORT=1
 MACHINEID=$(fw_printenv machid | cut -d '=' -f 2)
@@ -53,16 +52,18 @@ util_shift_bits_pos_seek() {
 util_port_to_interface_by_unimap(){
 	local port=$1
 	local ifname=""
-	local use_unimap unimap_list dp_port unimap_if_list
-	local tmp
+	local use_unimap unimap_list unimap_l2p_list dp_port unimap_if_list l2p_uni tmp
+	local tmp=$(grep misc_trex_trap_mode /etc/omci/omcienv.xml)
+	local trap_mode=$(expr "$tmp" : '.*<misc_trex_trap_mode>\([0-9]\)</misc_trex_trap_mode>.*')
 
-	if [ ! -f $MACTAB_EXT_GLOBAL -o ! -f $UNIMAP_FILE ];then
+	if [ ! -f $MACTAB_EXT_GLOBAL -o ! -f $UNIMAP_FILE -o "$trap_mode" = "2" ];then
 		echo "$ifname"
 		return 1
 	fi
 
 	use_unimap=$(cat $MACTAB_EXT_GLOBAL | grep "use_unimap" | sed 's/[ \t]//g' | cut -d':' -f2)
 	unimap_list=$(cat $MACTAB_EXT_GLOBAL | grep "uni_map:" | sed 's/[ \t]//g' | cut -d':' -f2)
+	unimap_l2p_list=$(cat $UNIMAP_FILE | grep "l2p=" | cut -d'=' -f2)
 	unimap_if_list=$(cat $UNIMAP_FILE | grep "l2eth=" | cut -d'=' -f2)
 
 	if [ "$use_unimap" = "" -o "$use_unimap" = 0 ];then
@@ -70,14 +71,20 @@ util_port_to_interface_by_unimap(){
 		return 0
 	fi
 
-	for i in $(seq 1 32);do
+	for i in $(seq 1 32);do #uni port
 		tmp=$(eval "echo "$unimap_list" | awk -F',' '{print $"$i"}'")
 		dp_port=$(echo "$tmp" | cut -d'=' -f2)
 
 		if [ "$dp_port" != "" -a "$dp_port" = "$port" ];then
-			ifname=$(eval "echo "$unimap_if_list" | awk -F',' '{print $"$i"}'")
-			break
+			uni_port=$(( $i - 1 ))
+			for j in $(seq 1 32);do #lport
+				l2p_uni=$(eval "echo "$unimap_l2p_list" | awk -F',' '{print $"$j"}'")
+				if [ "$l2p_uni" != "" -a "$l2p_uni" != "-1" -a "$l2p_uni" = "$uni_port" ];then
+					ifname=$(eval "echo "$unimap_if_list" | awk -F',' '{print $"$j"}'")
+				fi
+			done
 		fi
+		[ "$ifname" != "" ] && break
 	done
 
 	echo "$ifname"
@@ -89,15 +96,18 @@ util_port_to_interface_by_unimap(){
 util_interface_to_port_by_unimap(){
 	local ifname=$1
 	local port=""
-	local unimap_if_list ifname_get tmp
+	local unimap_if_list unimap_l2p_list ifname_get tmp index
+	local tmp=$(grep misc_trex_trap_mode /etc/omci/omcienv.xml)
+	local trap_mode=$(expr "$tmp" : '.*<misc_trex_trap_mode>\([0-9]\)</misc_trex_trap_mode>.*')
 
-	if [ ! -f $MACTAB_EXT_GLOBAL -o ! -f $UNIMAP_FILE ];then
+	if [ ! -f $MACTAB_EXT_GLOBAL -o ! -f $UNIMAP_FILE -o "$trap_mode" = "2" ];then
 		echo "$port"
 		return 1
 	fi
 
 	use_unimap=$(cat $MACTAB_EXT_GLOBAL | grep "use_unimap" | sed 's/[ \t]//g' | cut -d':' -f2)
 	unimap_list=$(cat $MACTAB_EXT_GLOBAL | grep "uni_map:" | sed 's/[ \t]//g' | cut -d':' -f2)
+	unimap_l2p_list=$(cat $UNIMAP_FILE | grep "l2p=" | cut -d'=' -f2)
 	unimap_if_list=$(cat $UNIMAP_FILE | grep "l2eth=" | cut -d'=' -f2)
 
 	if [ "$use_unimap" = "" -o "$use_unimap" = 0 ];then
@@ -105,11 +115,13 @@ util_interface_to_port_by_unimap(){
 		return 0
 	fi
 
-	for i in $(seq 1 32);do
+	for i in $(seq 1 32);do #lport
 		ifname_get=$(eval "echo "$unimap_if_list" | awk -F',' '{print $"$i"}'")
 
-		if [ "$ifname_get" != "" -a "$ifname_get" = "$ifname" ];then
-			tmp=$(eval "echo "$unimap_list" | awk -F',' '{print $"$i"}'")
+		if [ "$ifname_get" != "" -a "$ifname_get" != "x" -a "$ifname_get" = "$ifname" ];then
+			l2p_uni=$(eval "echo "$unimap_l2p_list" | awk -F',' '{print $"$i"}'")
+			index=$(( $l2p_uni + 1 ))
+			tmp=$(eval "echo "$unimap_list" | awk -F',' '{print $"$index"}'")
 			port=$(echo "$tmp" | cut -d'=' -f2)
 			break
 		fi
@@ -132,55 +144,46 @@ util_port_to_interface(){
 		fi
 	fi
 
-	# Get from soc sys port map
-	if [ "$SYS_PORTINFO_SUPPORT" = "1" ];then
-		if [ "$ifname" = "" ];then
-			ifname=$(ls -la /sys/class/net/ | grep dp$port | awk '{print $11}' | awk -F'/' '{print $8}')
-		fi
-	fi
-
 	# Get from default
-	if [ "$UNIMAP_SUPPORT" != "1" -a "$SYS_PORTINFO_SUPPORT" != "1" ];then
-		if [ "$ifname" = "" ];then
-			if [ "$MACHINEID" = "8050001" ]; then
-				case $port in
-					1)	ifname="eth0";;
-					5)	ifname="eth1";;
-					6)	ifname="eth2";;
-				esac
-			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
-				case $port in
-					1)	ifname="eth1";;
-					2)	ifname="eth0";;
-				esac
-			elif [ "$MACHINEID" = "8050003" ];then
-				case $port in
-					1)	ifname="eth0";;
-					2)	ifname="eth1";;
-					3)	ifname="eth2";;
-					4)	ifname="eth3";;
-					5)	ifname="eth4";;
-					6)	ifname="eth5";; # SFP
-				esac
-			elif [ "$MACHINEID" = "8050004" ];then
-				case $port in
-					1)	ifname="eth0";;
-					2)	ifname="eth1";;
-					3)	ifname="eth2";;
-					4)	ifname="eth3";;
-					5)	ifname="eth4";; # SFP
-					6)	ifname="eth5";;
-				esac
-			else
-				case $port in
-					1)	ifname="eth0";;
-					2)	ifname="eth1";;
-					3)	ifname="eth2";;
-					4)	ifname="eth3";;
-					5)	ifname="eth4";;
-					6)	ifname="eth5";;
-				esac
-			fi
+	if [ "$ifname" = "" ];then
+		if [ "$MACHINEID" = "8050001" ]; then
+			case $port in
+				1)	ifname="eth0";;
+				5)	ifname="eth1";;
+				6)	ifname="eth2";;
+			esac
+		elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
+			case $port in
+				1)	ifname="eth1";;
+				2)	ifname="eth0";;
+			esac
+		elif [ "$MACHINEID" = "8050003" ];then
+			case $port in
+				1)	ifname="eth0";;
+				2)	ifname="eth1";;
+				3)	ifname="eth2";;
+				4)	ifname="eth3";;
+				5)	ifname="eth4";;
+				6)	ifname="eth5";; # SFP
+			esac
+		elif [ "$MACHINEID" = "8050004" ];then
+			case $port in
+				1)	ifname="eth0";;
+				2)	ifname="eth1";;
+				3)	ifname="eth2";;
+				4)	ifname="eth3";;
+				5)	ifname="eth4";; # SFP
+				6)	ifname="eth5";;
+			esac
+		else
+			case $port in
+				1)	ifname="eth0";;
+				2)	ifname="eth1";;
+				3)	ifname="eth2";;
+				4)	ifname="eth3";;
+				5)	ifname="eth4";;
+				6)	ifname="eth5";;
+			esac
 		fi
 	fi
 
@@ -202,56 +205,46 @@ util_interface_to_port(){
 		fi
 	fi
 
-	# Get from soc sys port map
-	if [ "$SYS_PORTINFO_SUPPORT" = "1" ];then
-		if [ "$port" = "" ];then
-			tmp=$(ls -la /sys/class/net/ | grep "$ifname" | awk '{print $11}' | awk -F'/' '{print $6}')
-			port=$(expr "$tmp" : '.*dp\([0-9]\{1,3\}\)')
-		fi
-	fi
-
 	# Get from default
-	if [ "$UNIMAP_SUPPORT" != "1" -a "$SYS_PORTINFO_SUPPORT" != "1" ];then
-		if [ "$port" = "" ];then
-			if [ "$MACHINEID" = "8050001" ]; then
-				case $ifname in
-					eth0)	port="1";;
-					eth1)	port="5";;
-					eth2)	port="6";;
-				esac
-			elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
-				case $ifname in
-					eth0)	port="2";;
-					eth1)	port="1";;
-				esac
-			elif [ "$MACHINEID" = "8050003" ];then
-				case $ifname in
-					eth0)	port="1";;
-					eth1)	port="2";;
-					eth2)	port="3";;
-					eth3)	port="4";;
-					eth4)	port="5";;
-					eth5)	port="6";;
-				esac
-			elif [ "$MACHINEID" = "8050004" ];then
-				case $ifname in
-					eth0)	port="1";;
-					eth1)	port="2";;
-					eth2)	port="3";;
-					eth3)	port="4";;
-					eth4)	port="5";;
-					eth5)	port="6";;
-				esac
-			else
-				case $ifname in
-					eth0)	port="1";;
-					eth1)	port="2";;
-					eth2)	port="3";;
-					eth3)	port="4";;
-					eth4)	port="5";;
-					eth5)	port="6";;
-				esac
-			fi
+	if [ "$port" = "" ];then
+		if [ "$MACHINEID" = "8050001" ]; then
+			case $ifname in
+				eth0)	port="1";;
+				eth1)	port="5";;
+				eth2)	port="6";;
+			esac
+		elif [ "$MACHINEID" = "8060001" -o "$MACHINEID" = "8060002" -o "$MACHINEID" = "8060201" ];then
+			case $ifname in
+				eth0)	port="2";;
+				eth1)	port="1";;
+			esac
+		elif [ "$MACHINEID" = "8050003" ];then
+			case $ifname in
+				eth0)	port="1";;
+				eth1)	port="2";;
+				eth2)	port="3";;
+				eth3)	port="4";;
+				eth4)	port="5";;
+				eth5)	port="6";;
+			esac
+		elif [ "$MACHINEID" = "8050004" ];then
+			case $ifname in
+				eth0)	port="1";;
+				eth1)	port="2";;
+				eth2)	port="3";;
+				eth3)	port="4";;
+				eth4)	port="5";;
+				eth5)	port="6";;
+			esac
+		else
+			case $ifname in
+				eth0)	port="1";;
+				eth1)	port="2";;
+				eth2)	port="3";;
+				eth3)	port="4";;
+				eth4)	port="5";;
+				eth5)	port="6";;
+			esac
 		fi
 	fi
 
@@ -393,9 +386,8 @@ util_port_get_wan_interface() {
 	if [ "$UNIMAP_SUPPORT" = "1" ];then
 		if [ -f $UNIMAP_FILE ];then
 			local wan_if_port=$(omci -c "env sw_logical_port" | grep sw_logical_port_wan_id | sed 's/[ \t]//g' | cut -d= -f2)
-			local port_shift=$(( $wan_if_port + 1))
-			pport=$(cat $UNIMAP_FILE | grep "l2p=" | cut -d= -f2 | awk -F',' '{print $"$port_shift"}')
-			wan_dev=`util_port_to_interface $pport`
+			local port_shift=$(( $wan_if_port + 1 ))
+			local wan_dev=$(cat $UNIMAP_FILE | grep "l2eth=" | cut -d= -f2 | awk -F',' '{print $"$port_shift"}')
 		fi
 
 		if [ "$wan_dev" != "" ];then
@@ -419,7 +411,7 @@ util_port_get_wan_interface() {
 	return 0
 }
 
-# OMCI wan if to qca physical port (dp_port )
+# OMCI wan if to qca physical port (dp_port)
 util_port_get_wan_pport() {
 	local pport wan_dev
 
@@ -439,8 +431,9 @@ util_port_get_wan_pport() {
 	if [ "$UNIMAP_SUPPORT" = "1" ];then
 		if [ -f $UNIMAP_FILE ];then
 			local wan_if_port=$(omci -c "env sw_logical_port" | grep sw_logical_port_wan_id | sed 's/[ \t]//g' | cut -d= -f2)
-			local port_shift=$(( $wan_if_port + 1))
-			pport=$(cat $UNIMAP_FILE | grep "l2p=" | cut -d= -f2 | awk -F',' '{print $"$port_shift"}')
+			local port_shift=$(( $wan_if_port + 1 ))
+			local wan_dev=$(cat $UNIMAP_FILE | grep "l2eth=" | cut -d= -f2 | awk -F',' '{print $"$port_shift"}')
+			pport=`util_interface_to_port $wan_dev`
 		fi
 
 		if [ "$pport" != "" ];then
