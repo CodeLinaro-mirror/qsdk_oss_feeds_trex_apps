@@ -61,34 +61,42 @@ add_mcast (){
 		rule_id=$(((match_entry-1)%8))
 		debug_log $LOG_LV_DBG "list_id=$list_id, list_pri=$list_pri, rule_id=$rule_id"
 	# add new port into list
-		#if [ "$match_port" = "0" -a "$4" != "0" ]; then
-		#	echo "modify entry port $match_port to $4"
-		#	sed -i 's/mcast_entry_port_'"${match_entry}"'=.*/mcast_entry_port_'"${match_entry}"'='"$4"'/g' $MCAST_ENTRY_PATH
+		##if [ "$match_port" = "0" -a "$4" != "0" ]; then
+		##	echo "modify entry port $match_port to $4"
+		##	sed -i 's/mcast_entry_port_'"${match_entry}"'=.*/mcast_entry_port_'"${match_entry}"'='"$4"'/g' $MCAST_ENTRY_PATH
+		#if [ "$4" != "0" ]; then
+		#	add_port="${4//,/ }"
+		#	org_port=${match_port//,/ }
+		#	new_add=0
+		#	debug_log $LOG_LV_DBG "$add_port , $org_port"
+		#for i in $add_port; do
+		#	found=0
+		#	for j in $org_port; do
+		#		if [ "$i" = "$j" ]; then
+		#			found=1
+		#			break
+		#		fi
+		#	done
+		#	if [ $found -eq 0 ]; then
+		#		match_port="$match_port,$i"
+		#		new_add=1
+		#	fi
+		#done
+		#if [ $new_add -eq 1 ]; then
+		#	debug_log $LOG_LV_DBG "entry port $match_port"
+		#		sed -i 's/mcast_entry_port_'"${match_entry}"'=.*/mcast_entry_port_'"${match_entry}"'='"$match_port"'/g' $MCAST_ENTRY_PATH
+		#		flush_mcast_rule $list_id $rule_id 0
+		#		commit_mcast $list_id $rule_id $alias_ipv6 $2 $3 $match_port $match_policer
+		#	fi
+		#fi
 		if [ "$4" != "0" ]; then
-			add_port="${4//,/ }"
-			org_port=${match_port//,/ }
-			new_add=0
-			debug_log $LOG_LV_DBG "$add_port , $org_port"
-		for i in $add_port; do
-			found=0
-			for j in $org_port; do
-				if [ "$i" = "$j" ]; then
-					found=1
-					break
-				fi
-			done
-			if [ $found -eq 0 ]; then
-				match_port="$match_port,$i"
-				new_add=1
-			fi
-		done
-		if [ $new_add -eq 1 ]; then
+			match_port=$4
 			debug_log $LOG_LV_DBG "entry port $match_port"
-				sed -i 's/mcast_entry_port_'"${match_entry}"'=.*/mcast_entry_port_'"${match_entry}"'='"$match_port"'/g' $MCAST_ENTRY_PATH
-				flush_mcast_rule $list_id $rule_id 0
-				commit_mcast $list_id $rule_id $alias_ipv6 $2 $3 $match_port $match_policer
-			fi
+			sed -i 's/mcast_entry_port_'"${match_entry}"'=.*/mcast_entry_port_'"${match_entry}"'='"$match_port"'/g' $MCAST_ENTRY_PATH
+			flush_mcast_rule $list_id $rule_id 0
+			commit_mcast $list_id $rule_id $alias_ipv6 $2 $3 $match_port $match_policer
 		fi
+		
 		# bitrate = -1 -> don't change database value
 		if [ $match_bitrate -ne $5 -a $5 -ge 0 ]; then
 			flush_mcast_rule $list_id $rule_id $match_policer
@@ -167,21 +175,24 @@ del_mcast (){
 		list_pri=$mcast_pri
 		rule_id=$(((match_entry-1)%8))
 		del_port="${4//,/ }"
-		modify=0
-    	for i in $match_port; do
-    		found=0
-    		for j in $del_port; do
-    			if [ "$i" = "$j" ]; then
-    				found=1
-    				modify=1
-    				break
+		#if port=99 ignore port match , remove match entry
+		if [ "$4" != "99" ]; then
+			modify=0
+    		for i in $match_port; do
+    			found=0
+    			for j in $del_port; do
+    				if [ "$i" = "$j" ]; then
+    					found=1
+    					modify=1
+    					break
+    				fi
+    			done
+    			if [ $found -eq 0 ]; then
+    				new_port="$new_port$i,"
     			fi
     		done
-    		if [ $found -eq 0 ]; then
-    			new_port="$new_port$i,"
-    		fi
-    	done
-    	[ $modify -eq 0 ] && echo "port $4 not found!" && return;
+    		[ $modify -eq 0 ] && echo "port $4 not found!" && return;
+    	fi
     	if [ -n "$new_port" ]; then
 				debug_log $LOG_LV_DBG "delete entry port $4"
                 new_port=${new_port%,}
