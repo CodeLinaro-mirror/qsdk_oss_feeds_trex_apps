@@ -47,8 +47,8 @@ if [ "$trap_mode" == "1" ] && [ "$single_mode" == "0" ]; then
 
 	[ -f /var/stop_network_cb ] && rm -f /var/stop_network_cb
 
-	if [ -f /var/run/bridge_if_pbit.sh ]; then
-		/var/run/bridge_if_pbit.sh
+	if [ -f /var/run/tr247_mvb_if_pbit.sh ]; then
+		/var/run/tr247_mvb_if_pbit.sh
 	fi
 
 elif [ "$single_mode" == "1" ]; then
