@@ -16,7 +16,7 @@ TREX_FPGA=0
 TREX_FAKERECV=0
 TREX_US_PBM_MASK=0xffffffff
 IBC_IFX=omciibc
-PLAT_CFG_INC=0
+PLAT_CFG_INC=1
 
 if [ ! -d $TREX_KO_DIR ]; then
 LINUX_VERSION_STR=`uname -r`
