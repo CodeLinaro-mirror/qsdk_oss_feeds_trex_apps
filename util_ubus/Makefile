@@ -47,15 +47,15 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_ubus_event $(1)/usr/bin/util_ubus_event
 	$(INSTALL_DIR) $(1)/etc/omci
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_event_rule.cfg $(1)/etc/omci
-	$(INSTALL_DIR) $(1)/usr/sbin
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci.script/*.sh $(1)/usr/sbin
-	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci.rpcd/* $(1)/usr/libexec/rpcd
-	$(INSTALL_DIR) $(1)/etc/omci/00base
-	$(INSTALL_BIN) ./files/net_default* $(1)/etc/omci/00base
-	$(INSTALL_BIN) ./files/*.sh $(1)/usr/bin
-	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
-	$(INSTALL_DATA) ./files/uci.json $(1)/usr/share/rpcd/acl.d
+	#$(INSTALL_DIR) $(1)/usr/sbin
+	#$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci.script/*.sh $(1)/usr/sbin
+	#$(INSTALL_DIR) $(1)/usr/libexec/rpcd
+	#$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci.rpcd/* $(1)/usr/libexec/rpcd
+	#$(INSTALL_DIR) $(1)/etc/omci/00base
+	#$(INSTALL_BIN) ./files/net_default* $(1)/etc/omci/00base
+	#$(INSTALL_BIN) ./files/*.sh $(1)/usr/bin
+	#$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
+	#$(INSTALL_DATA) ./files/uci.json $(1)/usr/share/rpcd/acl.d
 endef
 
 $(eval $(call BuildPackage,$(PKG_NAME)))
