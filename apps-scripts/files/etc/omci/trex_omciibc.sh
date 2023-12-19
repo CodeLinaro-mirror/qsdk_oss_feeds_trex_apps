@@ -228,3 +228,9 @@ fi
 
 # load & start
 trex_start
+
+# platform cfg post init
+if [ "$PLAT_CFG_INC" = "1" ]; then
+eval $PLAT_CFG_SH init_post $basedev
+fi
+
