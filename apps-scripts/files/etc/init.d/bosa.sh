@@ -592,6 +592,13 @@ bosa_reset () {
 		# Initiate soft_reset
 		i2c_write $dev 0x7F 0x04
 		i2c_write $dev 0x9D 0x02
+		
+		#AL06 laser driver workaround:
+                sleep 1
+                echo "Workaround MACOM M02180 laser driver" > /dev/console
+        	i2c_write $dev 0x7F 0x02
+        	i2c_write $dev 0x9A 0x3A
+        	i2c_write $dev 0x9A 0x2A
 	fi
 
 	if [ "$dev" = "0x51" ]; then
