@@ -12,7 +12,7 @@ PLAT_CFG_TREX_IFNAME="eth4"
 PLAT_CFG_TREX_VID_DEF="2184"
 PLAT_CFG_TREX_ETHERTYPE_DEF="0x88e4"
 
-MGR_IBC_QUEUE=31
+MGR_IBC_QUEUE=23
 
 # ACL List ID reservation
 ACL_LIST_ID_MGR=$system_mgr_list
@@ -22,6 +22,38 @@ ACL_LIST_ID_PRI_MGR=$system_mgr_pri
 
 # ACL List/Rule ID reservation
 ACL_LIST_ID_MGR_RULE_IBC=0
+
+plat_cfg_netif_init_post() {
+	local type=$(util_soc_get_chip_subtype)
+	local port=$(util_interface_to_port $1)
+	
+	# IBC infterface flowCtrl 
+	if [ "$type" = "mppe" ];then
+		if [ -f /proc/trex/bs/xgmac ];then
+			echo "rx_pause_disable 0" > /proc/trex/bs/xgmac
+		fi
+		eval ssdk_sh port flowCtrl set $port enable > /dev/null
+	elif [ "$type" = "appe" ];then
+		if [ -f /proc/trex/bs/xgmac ];then
+			echo "rx_pause_disable 1" > /proc/trex/bs/xgmac
+		fi
+		eval ssdk_sh port flowCtrl set $port disable > /dev/null
+	fi
+
+	return 0
+}
+
+plat_cfg_netif_reset() {
+	local port=$(util_port_get_wan_pport)
+	
+	if [ -f /proc/trex/bs/xgmac ];then
+		echo "rx_pause_disable 1" > /proc/trex/bs/xgmac
+	fi
+
+	eval ssdk_sh port flowCtrl set $port enable > /dev/null
+
+	return 0
+}
 
 plat_cfg_qos_init() {
 	local group_id=0
@@ -141,6 +173,23 @@ plat_cfg_init() {
 	return 0
 }
 
+# Function: plat_cfg_init_post()
+# $1: if name
+plat_cfg_init_post() {
+	local ifname
+
+	if [ "$1" != "" ]; then
+		ifname=$1
+	else
+		ifname=$PLAT_CFG_TREX_IFNAME
+	fi
+
+	# Network interface
+	plat_cfg_netif_init_post $ifname
+
+	return 0
+}
+
 # Function: plat_cfg_reset()
 plat_cfg_reset() {
 
@@ -150,6 +199,9 @@ plat_cfg_reset() {
 	# Management reset
 	plat_cfg_mgr_reset
 
+	# Net interface reset
+	plat_cfg_netif_reset
+
 	return 0
 }
 
@@ -157,15 +209,18 @@ plat_cfg_reset() {
 
 usage () {
 	echo -e "$0 init <ifname> <ether_type> <vlan_id>\n"
+	echo -e "$0 init_post <ifname>\n"
 	echo -e "$0 reset\n"
 	exit 1
 }
 
 [ $# -ne 4 -a "$1" == "init" ] && usage;
+[ $# -ne 2 -a "$1" == "init_post" ] && usage;
 [ $# -ne 1 -a "$1" == "reset" ] && usage;
 
 case $1 in
 	init)		plat_cfg_init $2 $3 $4;;
+	init_post)	plat_cfg_init_post $2;;
 	reset)		plat_cfg_reset;;
 	*)		usage;;
 esac
