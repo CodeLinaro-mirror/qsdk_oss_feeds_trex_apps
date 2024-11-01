@@ -45,8 +45,11 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci $(1)/usr/bin/util_uci
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_ubus_event $(1)/usr/bin/util_ubus_event
+	@[ -f $(PKG_BUILD_DIR)/net_monitor ] && $(INSTALL_BIN) $(PKG_BUILD_DIR)/net_monitor $(1)/usr/bin/net_monitor
 	$(INSTALL_DIR) $(1)/etc/omci
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_event_rule.cfg $(1)/etc/omci
+	$(INSTALL_DIR) $(1)/etc/omci/script/network
+	@[ -f $(PKG_BUILD_DIR)/net_monitor_cb.sh ] && $(INSTALL_BIN) $(PKG_BUILD_DIR)/net_monitor_cb.sh $(1)/etc/omci/script/network
 	#$(INSTALL_DIR) $(1)/usr/sbin
 	#$(INSTALL_BIN) $(PKG_BUILD_DIR)/util_uci.script/*.sh $(1)/usr/sbin
 	#$(INSTALL_DIR) $(1)/usr/libexec/rpcd
