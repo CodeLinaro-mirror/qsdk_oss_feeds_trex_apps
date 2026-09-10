@@ -24,7 +24,7 @@ define Package/$(PKG_NAME)/description
 endef
 
 CONFIGURE_VARS+= \
-    CC="$(TOOLCHAIN_DIR)/bin/$(TARGET_CC)"
+    CC="$(TARGET_CC)"
 
 TARGET_CFLAGS =-Wall -I$(STAGING_DIR)/usr/include -I. -fpie
 TARGET_LDFLAGS =-L$(STAGING_DIR)/usr/lib -pie -lubox -lblobmsg_json -ljson-c -lubus
@@ -36,7 +36,7 @@ endef
 define Build/Compile
     $(MAKE) -C $(PKG_BUILD_DIR) \
         OPENWRT_BUILD_PLATFORM="ipq807x" \
-        CC="$(TOOLCHAIN_DIR)/bin/$(TARGET_CC)" \
+        CC="$(TARGET_CC)" \
         CFLAGS="$(TARGET_CFLAGS)" \
         LIB="$(TARGET_LDFLAGS)"
 endef
